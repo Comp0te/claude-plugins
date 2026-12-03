@@ -50,21 +50,39 @@ function armPersist($: Dollar) {
   session.persistArmed = true
   $.clock.after(PERSIST_DELAY_MS, () => {
     session.persistArmed = false
-    const run = session.run
-    if (!run) return
-    const saved = toStored([...session.stored.filter(r => r.planPath !== run.planPath), run])
-    session.stored = saved.runs
-    $.store.set(STORE_KEY, saved).catch((error: unknown) => {
-      session.error = failure(error)
-      safeRedraw($)
-    })
+    if (session.run) save($, session.run)
   })
+}
+
+function save($: Dollar, run: Run) {
+  const saved = toStored([...session.stored.filter(r => r.planPath !== run.planPath), run])
+  session.stored = saved.runs
+  $.store.set(STORE_KEY, saved).catch((error: unknown) => {
+    session.error = failure(error)
+    safeRedraw($)
+  })
+}
+
+/** Stores the run and lets go of it, so the bar goes and the next plan executed gets a run of its own. */
+function closeRun($: Dollar) {
+  const run = session.run
+  if (!run) return
+  save($, run)
+  session.run = undefined
+  session.plan = []
+  session.hidden = false
+}
+
+const isComplete = (run: Run | undefined) => {
+  const p = progressOf(run)
+  return p !== undefined && p.done === p.total
 }
 
 /** Room the Hide button and its gap take from the bar's row. */
 const HIDE_COLUMNS = 9
 
 const EXECUTE_PLAN = /(^|:)execute-plan$/
+const WRITE_PLAN = /(^|:)writing-implementation-plans$/
 const HANDBACK = 'SubagentHandback'
 
 type AgentResult = { status?: string; agentId?: string; content?: { text: string }[] }
@@ -173,6 +191,10 @@ function readHead($: Dollar) {
 function observeToolCall($: Dollar, e: ToolCallInput, r: ToolCallResult) {
   const run = session.run
   const result: unknown = r.result
+  if (e.tool === 'Skill' && WRITE_PLAN.test(String(e.skill))) {
+    closeRun($)
+    return
+  }
   if (!run) {
     if (e.tool === 'Skill' && EXECUTE_PLAN.test(String(e.skill))) {
       schedule($, () => startRun($, String(e.args ?? '')))
@@ -276,6 +298,14 @@ export const register: Register = (on, options) => {
       if (session.cwd === '') session.cwd = e.cwd
       watch($, () => schedule($, () => startRun($, e.command_args)))
     }
+    if (active() && WRITE_PLAN.test(e.command_name)) watch($, () => closeRun($))
+    return result
+  })
+
+  // A completed plan's bar stays at 100% until the next message.
+  on('prompt.submit', async ($, e, next) => {
+    const result = await next(e)
+    if (active() && isComplete(session.run)) watch($, () => closeRun($))
     return result
   })
 
@@ -296,7 +326,7 @@ export const register: Register = (on, options) => {
     return (
       <Box flexDirection="column">
         <Box>
-          <Text color={progress.halted ? 'red' : 'cyan'}>{barLine(progress, e.props.bodyColumns - HIDE_COLUMNS)} </Text>
+          <Text color={progress.halted ? 'red' : progress.done === progress.total ? 'green' : 'cyan'}>{barLine(progress, e.props.bodyColumns - HIDE_COLUMNS)} </Text>
           <Button key="hide" label="Hide" dimColor onPress={hide} />
         </Box>
         {session.error ? <Text color="red">plan progress error: {session.error}</Text> : null}

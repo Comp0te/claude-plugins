@@ -1,6 +1,6 @@
 {
   "name": "plan-flow",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "description": "Write implementation plans with an immutable intent, a tested edge-case matrix and an annotated code map, then execute them task by task against that frozen contract, in a context scoped to one task at a time.",
   "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
   "license": "MIT",
@@ -9,7 +9,7 @@
     "progressBar": {
       "type": "string",
       "title": "Plan progress bar",
-      "description": "on shows a progress bar above the prompt while a plan is being executed, hidden once every task is committed; off turns the bar and its observation off.",
+      "description": "on shows a progress bar above the prompt while a plan is being executed, held at 100% once every task is committed until your next message; off turns the bar and its observation off.",
       "default": "on",
       "options": ["on", "off"]
     }

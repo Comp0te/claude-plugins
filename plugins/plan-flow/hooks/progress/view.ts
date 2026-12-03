@@ -2,11 +2,11 @@ import type { Run } from './run'
 
 export type Progress = { done: number; total: number; percent: number; halted: boolean }
 
-/** The run's committed share of its plan; `undefined` once every task is committed, which is what hides the bar. */
+/** The run's committed share of its plan; `undefined` without a run or with an empty plan. */
 export function progressOf(run: Run | undefined): Progress | undefined {
   const tasks = run?.tasks.filter(t => t.inPlan) ?? []
   const done = tasks.filter(t => t.status === 'committed').length
-  if (tasks.length === 0 || done === tasks.length) return undefined
+  if (tasks.length === 0) return undefined
   return {
     done,
     total: tasks.length,

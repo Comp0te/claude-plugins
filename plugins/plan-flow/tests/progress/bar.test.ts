@@ -32,10 +32,13 @@ describe('progressOf', () => {
     expect(progressOf({ ...run, tasks: [...run.tasks, orphan] })).toMatchObject({ done: 1, total: 2 })
   })
 
-  test('nothing to show: no run, an empty plan, or every task committed', async () => {
+  test('nothing to show: no run or an empty plan', async () => {
     expect(progressOf(undefined)).toBeUndefined()
     expect(progressOf(runOf([]))).toBeUndefined()
-    expect(progressOf(runOf(['committed', 'committed']))).toBeUndefined()
+  })
+
+  test('every task committed is 100%', async () => {
+    expect(progressOf(runOf(['committed', 'committed']))).toEqual({ done: 2, total: 2, percent: 100, halted: false })
   })
 })
 
@@ -90,8 +93,8 @@ describe('band', () => {
     expect(await next.render()).toHaveLength(1)
   })
 
-  test('hides itself once the last task is committed', async () => {
-    const h = await harnessOf({ [PLAN]: planText(1) })
+  test('a completed plan stays at 100% until the next message, then gives way to the next plan', async () => {
+    const h = await harnessOf({ [PLAN]: planText(1), [NEXT_PLAN]: planText(2) })
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()
     expect(await h.render()).toEqual(['Plan [░░░░░░░░░░░░░░░░░░░░] 0% · 0/1 '])
@@ -100,6 +103,41 @@ describe('band', () => {
     await h.call('tool.call', { tool: 'Bash', command: 'git commit -am done' }, OK)
     await h.settle()
     expect(session.run?.tasks[0]?.status).toBe('committed')
+    expect(await h.render()).toEqual(['Plan [████████████████████] 100% · 1/1 '])
+    await h.call('prompt.submit', { text: 'thanks' }, { text: 'thanks' })
+    await h.settle()
+    expect(await h.render()).toEqual([])
+    expect(fromStored(h.store.get(STORE_KEY))[0]?.tasks[0]?.status).toBe('committed')
+    await h.call('classic.UserPromptExpansion', expansion(NEXT_PLAN))
+    await h.settle()
+    expect(await h.render()).toEqual(['Plan [░░░░░░░░░░░░░░░░░░░░] 0% · 0/2 '])
+  })
+
+  test('a message during an unfinished plan keeps the bar', async () => {
+    const h = await harnessOf(FILES)
+    await h.call('classic.UserPromptExpansion', expansion(PLAN))
+    await h.settle()
+    await h.call('prompt.submit', { text: 'go on' }, { text: 'go on' })
+    await h.settle()
+    expect(await h.render()).toEqual(['Plan [░░░░░░░░░░░░░░░░░░░░] 0% · 0/3 '])
+  })
+
+  test('writing a new plan removes the bar of one that stopped partway', async () => {
+    const h = await harnessOf(FILES)
+    await h.call('classic.UserPromptExpansion', expansion(PLAN))
+    await h.settle()
+    await h.call('tool.call', { tool: 'Skill', skill: 'plan-flow:writing-implementation-plans', args: '' }, OK)
+    await h.settle()
+    expect(await h.render()).toEqual([])
+    expect(fromStored(h.store.get(STORE_KEY)).map(r => r.planPath)).toEqual([PLAN_ABS])
+  })
+
+  test('the plan-writing command removes the bar too', async () => {
+    const h = await harnessOf(FILES)
+    await h.call('classic.UserPromptExpansion', expansion(PLAN))
+    await h.settle()
+    await h.call('classic.UserPromptExpansion', expansion('add search', 'plan-flow:writing-implementation-plans'))
+    await h.settle()
     expect(await h.render()).toEqual([])
   })
 
