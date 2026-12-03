@@ -7,6 +7,12 @@ const FILES = { [PLAN]: planText(3) }
 const OK = { result: { stdout: 'ok', stderr: '' }, text: 'ok' }
 const status = (n: number) => session.run?.tasks.find(t => t.number === n)?.status
 const task = (n: number) => session.run?.tasks.find(t => t.number === n)
+const AGENT_CALL = { tool: 'Agent', prompt: 'p', description: 'd' }
+/** An executor's Agent result whose report throws when read. */
+const poisoned = () => ({
+  result: { status: 'completed', agentId: 'a1', content: { map: () => { throw new Error('boom') } } },
+  text: 'x',
+})
 const SESSION = { surface: 'terminal' as const, isInteractive: true, cwd: '/work' }
 
 // Through the engine: the loaded plugin runs in an environment of its own, so these see only what it answers.
@@ -76,8 +82,8 @@ describe('observation', () => {
     const h = await harnessOf({ ...FILES })
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()
-    const poison = { result: { stdout: { toString: () => { throw new Error('boom') } }, stderr: '' }, text: 'x', isError: true }
-    expect(await h.call('tool.call', { tool: 'Bash', command: 'npm test', agentId: 'a1' }, poison)).toBe(poison)
+    const poison = poisoned()
+    expect(await h.call('tool.call', AGENT_CALL, poison)).toBe(poison)
     expect(session.error).toContain('boom')
   })
 
@@ -87,8 +93,8 @@ describe('observation', () => {
     await h.settle()
     expect(status(1)).toBe('executing')
     expect(await h.call('tool.call', { tool: 'Bash', command: 'npm test', agentId: 'a1' }, OK)).toBe(OK)
-    const poison = { result: { stdout: { toString: () => { throw new Error('boom') } }, stderr: '' }, text: 'x', isError: true }
-    expect(await h.call('tool.call', { tool: 'Bash', command: 'npm test', agentId: 'a1' }, poison)).toBe(poison)
+    const poison = poisoned()
+    expect(await h.call('tool.call', AGENT_CALL, poison)).toBe(poison)
   })
 
   test('the person\'s command starts a run with the plan\'s tasks', async () => {
@@ -136,17 +142,13 @@ describe('observation', () => {
     expect(session.run).toEqual(before)
   })
 
-  test('full path: expansion, spawn, failing check, clean report, commit', async () => {
+  test('full path: expansion, spawn, clean report, commit', async () => {
     const h = await harnessOf({ ...FILES })
     await h.call('classic.UserPromptExpansion', expansion(PLAN))
     await h.settle()
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 2 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()
     expect(status(2)).toBe('executing')
-
-    await h.call('tool.call', { tool: 'Bash', command: 'npm test', agentId: 'a1' }, { result: 'Error: Exit code 1\nFAIL x', text: 'x', isError: true })
-    expect(task(2)?.checks).toMatchObject([{ label: 'npm test', ok: false, tail: ['Error: Exit code 1', 'FAIL x'] }])
-    expect(task(2)?.toolCalls).toBe(1)
 
     const agent = { result: { status: 'completed', agentId: 'a1', content: [{ type: 'text', text: REPORT_CLEAN }], totalToolUseCount: 1 }, text: 'x' }
     await h.call('tool.call', { tool: 'Agent', prompt: 'p', description: 'd' }, agent)
@@ -292,8 +294,8 @@ describe('observation', () => {
     expect(status(1)).toBe('executing')
   })
 
-  test('progressPane off creates no run', async () => {
-    const h = await harnessOf({ ...FILES }, { progressPane: 'off' })
+  test('progressBar off creates no run', async () => {
+    const h = await harnessOf({ ...FILES }, { progressBar: 'off' })
     await h.call('classic.UserPromptExpansion', expansion(PLAN))
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()

@@ -21,11 +21,10 @@ const PLAN = [
 ].join('\n')
 
 describe('parsePlan', () => {
-  test('reads tasks, bounds and verification commands', async () => {
+  test('reads tasks and their bounds', async () => {
     expect(parsePlan(PLAN)).toEqual([
-      { number: 1, title: 'Parser', startLine: 3, endLine: 10,
-        verification: ['claude plugin test plugins/plan-flow', 'tsc -p plugins/plan-flow'] },
-      { number: 2, title: 'View', startLine: 11, endLine: 13, verification: [] },
+      { number: 1, title: 'Parser', startLine: 3, endLine: 10 },
+      { number: 2, title: 'View', startLine: 11, endLine: 13 },
     ])
   })
 
@@ -35,7 +34,7 @@ describe('parsePlan', () => {
 
   test('the last task runs to the end of the file', async () => {
     expect(parsePlan('### Task 1: Only\na\nb')).toEqual([
-      { number: 1, title: 'Only', startLine: 1, endLine: 3, verification: [] },
+      { number: 1, title: 'Only', startLine: 1, endLine: 3 },
     ])
   })
 })

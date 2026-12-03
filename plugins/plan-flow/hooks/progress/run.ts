@@ -3,20 +3,14 @@ import type { ExecutorOutcome } from './report'
 
 export type TaskStatus = 'pending' | 'executing' | 'review' | 'committed' | 'halted'
 
-export type CheckResult = { label: string; ok: boolean; tail: string[]; at: number }
-
 export type TaskRun = {
   number: number
   title: string
   inPlan: boolean
-  verification: string[]
   status: TaskStatus
-  attempts: number
   executorId?: string
-  toolCalls: number
   startedAt?: number
   finishedAt?: number
-  checks: CheckResult[]
   reason?: string
   readyPaths: string[]
   commitSha?: string
@@ -26,9 +20,8 @@ export type Run = {
   planPath: string
   tasks: TaskRun[]
   /** Executors whose dispatch named no task yet, by agent id. */
-  unmatched: Record<string, { toolCalls: number; startedAt: number }>
+  unmatched: Record<string, { startedAt: number }>
   unassignedCommits: string[]
-  closedByPerson: boolean
   updatedAt: number
 }
 
@@ -37,20 +30,19 @@ const mapTask = (run: Run, n: number, fn: (t: TaskRun) => TaskRun) => run.tasks.
 const taskOf = (run: Run, agentId: string) => run.tasks.find(t => t.executorId === agentId && t.status === 'executing')
 const strip = (p: string) => p.replace(/^\.\//, '')
 const fresh = (p: PlanTask): TaskRun => ({
-  number: p.number, title: p.title, inPlan: true, verification: p.verification,
-  status: 'pending', attempts: 0, toolCalls: 0, checks: [], readyPaths: [],
+  number: p.number, title: p.title, inPlan: true, status: 'pending', readyPaths: [],
 })
 
 export const isKnownExecutor = (run: Run, agentId: string) =>
   taskOf(run, agentId) !== undefined || agentId in run.unmatched
 
 export const newRun = (planPath: string, plan: readonly PlanTask[], now: number): Run =>
-  ({ planPath, tasks: plan.map(fresh), unmatched: {}, unassignedCommits: [], closedByPerson: false, updatedAt: now })
+  ({ planPath, tasks: plan.map(fresh), unmatched: {}, unassignedCommits: [], updatedAt: now })
 
 export function withPlan(run: Run, plan: readonly PlanTask[], now: number): Run {
   const kept = plan.map(p => {
     const old = run.tasks.find(t => t.number === p.number)
-    return old ? { ...old, title: p.title, verification: p.verification, inPlan: true } : fresh(p)
+    return old ? { ...old, title: p.title, inPlan: true } : fresh(p)
   })
   const orphans = run.tasks
     .filter(t => !plan.some(p => p.number === t.number) && t.status !== 'pending')
@@ -58,43 +50,22 @@ export function withPlan(run: Run, plan: readonly PlanTask[], now: number): Run 
   return touch(run, now, { tasks: [...kept, ...orphans] })
 }
 
-export const tailOf = (output: string): string[] =>
-  output.split('\n').map(l => l.trimEnd()).filter(l => l.trim() !== '').slice(-3)
-    .map(l => (l.length > 200 ? `${l.slice(0, 199)}…` : l))
-
-const start = (t: TaskRun, agentId: string, startedAt: number, toolCalls: number): TaskRun => ({
-  ...t, status: 'executing', attempts: t.attempts + 1, executorId: agentId,
-  startedAt, finishedAt: undefined, toolCalls, checks: [], reason: undefined,
+const start = (t: TaskRun, agentId: string, startedAt: number): TaskRun => ({
+  ...t, status: 'executing', executorId: agentId, startedAt, finishedAt: undefined, reason: undefined,
 })
 
 export function executorSpawned(run: Run, agentId: string, task: number | undefined, now: number): Run {
   if (task === undefined || !run.tasks.some(t => t.number === task)) {
-    return touch(run, now, { unmatched: { ...run.unmatched, [agentId]: { toolCalls: 0, startedAt: now } } })
+    return touch(run, now, { unmatched: { ...run.unmatched, [agentId]: { startedAt: now } } })
   }
-  return touch(run, now, { tasks: mapTask(run, task, t => start(t, agentId, now, 0)) })
+  return touch(run, now, { tasks: mapTask(run, task, t => start(t, agentId, now)) })
 }
 
 export function executorMatched(run: Run, agentId: string, task: number, now: number): Run {
   const early = run.unmatched[agentId]
   if (!early || !run.tasks.some(t => t.number === task)) return run
   const { [agentId]: _, ...unmatched } = run.unmatched
-  return touch(run, now, { unmatched, tasks: mapTask(run, task, t => start(t, agentId, early.startedAt, early.toolCalls)) })
-}
-
-export function executorCalled(run: Run, agentId: string, now: number): Run {
-  const task = taskOf(run, agentId)
-  if (task) return touch(run, now, { tasks: mapTask(run, task.number, t => ({ ...t, toolCalls: t.toolCalls + 1 })) })
-  const early = run.unmatched[agentId]
-  if (!early) return run
-  return touch(run, now, { unmatched: { ...run.unmatched, [agentId]: { ...early, toolCalls: early.toolCalls + 1 } } })
-}
-
-export function executorChecked(run: Run, agentId: string, check: CheckResult, now: number): Run {
-  const task = taskOf(run, agentId)
-  if (!task) return run
-  const i = task.checks.findIndex(c => c.label === check.label)
-  const checks = i < 0 ? [...task.checks, check] : task.checks.map((c, j) => (j === i ? check : c))
-  return touch(run, now, { tasks: mapTask(run, task.number, t => ({ ...t, checks })) })
+  return touch(run, now, { unmatched, tasks: mapTask(run, task, t => start(t, agentId, early.startedAt)) })
 }
 
 export function executorFinished(run: Run, agentId: string, outcome: ExecutorOutcome, now: number): Run {
@@ -130,5 +101,3 @@ export function mainCommitted(run: Run, sha: string, files: readonly string[], n
   if (!target) return touch(run, now, { unassignedCommits: [...run.unassignedCommits, sha] })
   return touch(run, now, { tasks: mapTask(run, target.number, t => ({ ...t, status: 'committed', commitSha: sha })) })
 }
-
-export const personClosed = (run: Run): Run => ({ ...run, closedByPerson: true })

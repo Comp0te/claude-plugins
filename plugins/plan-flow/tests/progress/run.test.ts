@@ -2,71 +2,47 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import type { PlanTask } from '../../hooks/progress/plan'
 import {
-  executorCalled,
-  executorChecked,
   executorFinished,
   executorMatched,
   executorSpawned,
   mainCommitted,
   newRun,
-  tailOf,
   withPlan,
 } from '../../hooks/progress/run'
 
-const pt = (number: number, title = `T${number}`, verification: string[] = [`v${number}`]): PlanTask => ({
-  number, title, startLine: 1, endLine: 2, verification,
-})
+const pt = (number: number, title = `T${number}`): PlanTask => ({ number, title, startLine: 1, endLine: 2 })
 const plan = [pt(1), pt(2), pt(3)]
 const base = () => newRun('plan.md', plan, 0)
 const task = (r: ReturnType<typeof base>, n: number) => r.tasks.find(t => t.number === n)!
 const review = (paths: string[]) => ({ kind: 'review' as const, readyPaths: paths })
 
 describe('run reducer', () => {
-  test('new run: all pending with verification copied', async () => {
-    const run = base()
-    expect(run.tasks.map(t => t.status)).toEqual(['pending', 'pending', 'pending'])
-    expect(run.tasks.every(t => t.attempts === 0 && t.toolCalls === 0)).toBe(true)
-    expect(task(run, 2).verification).toEqual(['v2'])
+  test('new run: all pending', async () => {
+    expect(base().tasks.map(t => t.status)).toEqual(['pending', 'pending', 'pending'])
   })
 
-  test('dispatch executes the task and clears checks', async () => {
+  test('dispatch executes the task', async () => {
     const run = executorSpawned(base(), 'a1', 2, 5)
-    expect(task(run, 2)).toMatchObject({ status: 'executing', attempts: 1, executorId: 'a1', startedAt: 5, checks: [] })
+    expect(task(run, 2)).toMatchObject({ status: 'executing', executorId: 'a1', startedAt: 5 })
   })
 
   test('dispatch not matched is tracked in unmatched', async () => {
     const run = executorSpawned(base(), 'a1', undefined, 5)
-    expect(run.unmatched).toEqual({ a1: { toolCalls: 0, startedAt: 5 } })
+    expect(run.unmatched).toEqual({ a1: { startedAt: 5 } })
     expect(run.tasks.map(t => t.status)).toEqual(['pending', 'pending', 'pending'])
   })
 
-  test('late match carries calls and start time over', async () => {
+  test('late match carries the start time over', async () => {
     let run = executorSpawned(base(), 'a1', undefined, 5)
-    for (let i = 0; i < 4; i++) run = executorCalled(run, 'a1', 6)
     run = executorMatched(run, 'a1', 2, 9)
-    expect(task(run, 2)).toMatchObject({ status: 'executing', toolCalls: 4, startedAt: 5 })
+    expect(task(run, 2)).toMatchObject({ status: 'executing', startedAt: 5 })
     expect('a1' in run.unmatched).toBe(false)
-  })
-
-  test('tool call increments that task', async () => {
-    const run = executorCalled(executorSpawned(base(), 'a1', 2, 5), 'a1', 6)
-    expect(task(run, 2).toolCalls).toBe(1)
   })
 
   test('unknown agent returns the same object', async () => {
     const run = executorSpawned(base(), 'a1', 2, 5)
-    expect(executorCalled(run, 'zz', 6) === run).toBe(true)
-    expect(executorChecked(run, 'zz', { label: 'x', ok: true, tail: [], at: 1 }, 6) === run).toBe(true)
     expect(executorFinished(run, 'zz', review([]), 6) === run).toBe(true)
     expect(executorMatched(run, 'zz', 2, 6) === run).toBe(true)
-  })
-
-  test('check recorded twice keeps one entry, latest result, first-seen order', async () => {
-    let run = executorSpawned(base(), 'a1', 2, 5)
-    run = executorChecked(run, 'a1', { label: 'lint', ok: false, tail: ['bad'], at: 1 }, 6)
-    run = executorChecked(run, 'a1', { label: 'test', ok: true, tail: [], at: 2 }, 7)
-    run = executorChecked(run, 'a1', { label: 'lint', ok: true, tail: [], at: 3 }, 8)
-    expect(task(run, 2).checks.map(c => [c.label, c.ok])).toEqual([['lint', true], ['test', true]])
   })
 
   test('finish to review stores paths and finish time', async () => {
@@ -91,15 +67,11 @@ describe('run reducer', () => {
     expect(run.tasks.map(t => t.status)).toEqual(['pending', 'pending', 'pending'])
   })
 
-  test('re-dispatch clears checks and reason and bumps attempts', async () => {
+  test('re-dispatch clears the reason', async () => {
     let run = executorSpawned(base(), 'a1', 2, 5)
-    run = executorChecked(run, 'a1', { label: 'x', ok: false, tail: [], at: 1 }, 6)
     run = executorFinished(run, 'a1', { kind: 'halted', reason: 'r', readyPaths: [] }, 7)
     run = executorSpawned(run, 'a2', 2, 8)
-    expect(task(run, 2)).toMatchObject({ status: 'executing', attempts: 2, executorId: 'a2', checks: [], reason: undefined })
-    let inReview = executorFinished(run, 'a2', review([]), 9)
-    inReview = executorSpawned(inReview, 'a3', 2, 10)
-    expect(task(inReview, 2)).toMatchObject({ status: 'executing', attempts: 3 })
+    expect(task(run, 2)).toMatchObject({ status: 'executing', executorId: 'a2', reason: undefined })
   })
 
   test('commit with one task in review commits it', async () => {
@@ -161,14 +133,5 @@ describe('run reducer', () => {
     expect(task(run, 2).title).toBe('New title')
     expect(run.tasks.some(t => t.number === 3)).toBe(false)
     expect(task(run, 1)).toMatchObject({ status: 'executing', inPlan: false })
-  })
-
-  test('tail of a failed check: last 3 non-empty lines, 200 chars max', async () => {
-    const lines = ['1', '2', '3', '4', '5', '', '6', '7', 'x'.repeat(500), '']
-    const tail = tailOf(lines.join('\n'))
-    expect(tail).toHaveLength(3)
-    expect(tail.slice(0, 2)).toEqual(['6', '7'])
-    expect(tail[2]!.length).toBe(200)
-    expect(tail.every(l => l.length <= 200)).toBe(true)
   })
 })

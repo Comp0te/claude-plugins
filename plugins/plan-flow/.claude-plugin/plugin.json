@@ -1,23 +1,17 @@
 {
   "name": "plan-flow",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Write implementation plans with an immutable intent, a tested edge-case matrix and an annotated code map, then execute them task by task against that frozen contract, in a context scoped to one task at a time.",
   "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
   "license": "MIT",
   "keywords": ["planning", "spec-driven", "implementation-plan", "code-review", "design-to-code"],
   "userConfig": {
-    "progressPane": {
+    "progressBar": {
       "type": "string",
-      "title": "Plan progress pane",
-      "description": "auto opens the pane when you start executing a plan; command opens it only through its own command; off turns the pane and its observation off.",
-      "default": "auto",
-      "options": ["auto", "command", "off"]
-    },
-    "progressCheckPattern": {
-      "type": "string",
-      "title": "Check command pattern",
-      "description": "A regular expression, matched against the program and subcommand words of each part of an executor shell command (not file names, paths, flags or quoted arguments); a matching part is shown as a check, besides the task's own Verification commands. git commands never count.",
-      "default": "\\b(test|tests|lint|eslint|tsc|typecheck|type-check|code:check|unittest|pytest|jest|vitest|prettier|ruff|mypy)\\b"
+      "title": "Plan progress bar",
+      "description": "on shows a progress bar above the prompt while a plan is being executed, hidden once every task is committed; off turns the bar and its observation off.",
+      "default": "on",
+      "options": ["on", "off"]
     }
   }
 }

@@ -1,25 +1,21 @@
 import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, Register, ToolCallInput, ToolCallResult } from 'claude-code'
 
-import { checkLabel, isExecutorType, planPathIn, taskForDispatch, taskForRead } from './match'
+import { isExecutorType, planPathIn, taskForDispatch, taskForRead } from './match'
 import { optionsOf, type ProgressOptions } from './options'
 import { parsePlan, type PlanTask } from './plan'
 import { parseReport } from './report'
 import {
-  executorCalled,
-  executorChecked,
   executorFinished,
   executorMatched,
   executorSpawned,
   isKnownExecutor,
   mainCommitted,
   newRun,
-  personClosed,
-  tailOf,
   withPlan,
   type Run,
 } from './run'
-import { COMMAND_NAME, PANE_ID, STORE_KEY, fromStored, toStored } from './store'
-import { paneLines } from './view'
+import { STORE_KEY, fromStored, toStored } from './store'
+import { barLine, progressOf } from './view'
 
 type Dollar = EngineInterface
 
@@ -31,9 +27,8 @@ export const session = {
   error: undefined as string | undefined,
   /** Runs read from the store at session start, kept current as they are written back. */
   stored: [] as Run[],
-  /** The newest stored run, drawn until this session's own run begins. */
-  restored: undefined as Run | undefined,
-  paneOpen: false,
+  /** Set by the bar's Hide button; starting the plan again clears it. */
+  hidden: false,
   persistArmed: false,
   /** The HEAD last seen, and the queue that reads it so two reads never overlap. */
   head: undefined as string | undefined,
@@ -42,7 +37,7 @@ export const session = {
 
 let opts: ProgressOptions = optionsOf({})
 
-/** Asks for the pane to be drawn again, and arms the write of runs to the store when none is pending. */
+/** Asks for the bar to be drawn again, and arms the write of runs to the store when none is pending. */
 export const redraw = ($: Dollar) => {
   armPersist($)
   $.ui.invalidate('ui.render')
@@ -66,10 +61,12 @@ function armPersist($: Dollar) {
   })
 }
 
+/** Room the Hide button and its gap take from the bar's row. */
+const HIDE_COLUMNS = 9
+
 const EXECUTE_PLAN = /(^|:)execute-plan$/
 const HANDBACK = 'SubagentHandback'
 
-type BashResult = { stdout?: unknown; stderr?: unknown }
 type AgentResult = { status?: string; agentId?: string; content?: { text: string }[] }
 const recordOf = <T,>(value: unknown) => (typeof value === 'object' && value !== null ? (value as T) : undefined)
 
@@ -115,6 +112,10 @@ function schedule($: Dollar, fn: () => Promise<unknown> | unknown) {
 }
 
 async function startRun($: Dollar, arg: string): Promise<boolean> {
+  if (session.hidden) {
+    session.hidden = false
+    safeRedraw($)
+  }
   if (session.run) return true
   const raw = arg.trim().replace(/^["']|["']$/g, '').replace(/^(file:(\/\/)?|@)/, '')
   if (raw === '') return false
@@ -128,28 +129,6 @@ async function startRun($: Dollar, arg: string): Promise<boolean> {
   session.run = earlier ? withPlan(earlier, plan, Date.now()) : newRun(path, plan, Date.now())
   await readHead($)
   return true
-}
-
-const displayPath = (path: string | undefined) => {
-  const root = `${session.cwd.replace(/\/+$/, '')}/`
-  return path === undefined ? '' : session.cwd !== '' && path.startsWith(root) ? path.slice(root.length) : path
-}
-
-function openPane($: Dollar) {
-  session.paneOpen = true
-  const failed = (error: unknown) => {
-    session.error = failure(error)
-    safeRedraw($)
-  }
-  try {
-    void Promise.resolve($.ui.open({ id: PANE_ID, title: 'Plan progress' })).catch(failed)
-  } catch (error) {
-    failed(error)
-  }
-}
-
-function openOnStart($: Dollar) {
-  if (opts.mode === 'auto' && !session.paneOpen && !session.run?.closedByPerson) openPane($)
 }
 
 async function rereadPlan($: Dollar) {
@@ -196,9 +175,7 @@ function observeToolCall($: Dollar, e: ToolCallInput, r: ToolCallResult) {
   const result: unknown = r.result
   if (!run) {
     if (e.tool === 'Skill' && EXECUTE_PLAN.test(String(e.skill))) {
-      schedule($, async () => {
-        if (await startRun($, String(e.args ?? ''))) openOnStart($)
-      })
+      schedule($, () => startRun($, String(e.args ?? '')))
     }
     return
   }
@@ -206,20 +183,10 @@ function observeToolCall($: Dollar, e: ToolCallInput, r: ToolCallResult) {
   if (e.agentId !== undefined) {
     if (!isKnownExecutor(run, e.agentId)) return
     const now = Date.now()
-    let next = executorCalled(run, e.agentId, now)
+    let next = run
     if (e.tool === 'Read' && resolvePath(e.file_path) === run.planPath) {
       const task = taskForRead(e.offset, session.plan)
       if (task !== undefined && e.agentId in next.unmatched) next = executorMatched(next, e.agentId, task, now)
-    }
-    if (e.tool === 'Bash') {
-      const task = next.tasks.find(t => t.executorId === e.agentId && t.status === 'executing')
-      const label = checkLabel(e.command, task?.verification ?? [], opts.checkPattern)
-      if (label) {
-        const ok = r.isError !== true
-        const out = recordOf<BashResult>(result)
-        const text = typeof result === 'string' ? result : `${out?.stdout ?? ''}\n${out?.stderr ?? ''}`
-        next = executorChecked(next, e.agentId, { label, ok, tail: ok ? [] : tailOf(text), at: now }, now)
-      }
     }
     // A background executor reports through this call, so neither its Agent result nor its SubagentStop carries the report.
     const handback = (e.tool as string) === HANDBACK ? (e as { message?: unknown }).message : undefined
@@ -256,10 +223,7 @@ function observeSpawn($: Dollar, e: AgentSpawnInput, r: AgentSpawnResult) {
   const path = planPathIn(e.prompt)
   if (path === undefined) return
   schedule($, async () => {
-    if (await startRun($, path)) {
-      apply()
-      openOnStart($)
-    }
+    if (await startRun($, path)) apply()
   })
 }
 
@@ -271,7 +235,7 @@ function observeStop(e: { agent_id: string; agent_type: string; last_assistant_m
 
 export const register: Register = (on, options) => {
   opts = optionsOf(options)
-  const active = () => opts.mode !== 'off'
+  const active = () => opts.enabled
 
   on('session.start', async ($, e, next) => {
     const result = await next(e)
@@ -280,16 +244,13 @@ export const register: Register = (on, options) => {
     session.error = undefined
     session.cwd = e.cwd
     session.stored = []
-    session.restored = undefined
-    session.paneOpen = false
+    session.hidden = false
     session.persistArmed = false
     session.head = undefined
     session.headRead = Promise.resolve()
     if (active()) {
       try {
         session.stored = fromStored(await $.store.get(STORE_KEY))
-        session.restored = [...session.stored].sort((a, b) => b.updatedAt - a.updatedAt)[0]
-        await $.command.register({ name: COMMAND_NAME, description: 'Show the plan progress pane' })
       } catch (error) {
         session.error = failure(error)
       }
@@ -313,11 +274,7 @@ export const register: Register = (on, options) => {
     const result = await next(e)
     if (active() && EXECUTE_PLAN.test(e.command_name)) {
       if (session.cwd === '') session.cwd = e.cwd
-      watch($, () =>
-        schedule($, async () => {
-          if (await startRun($, e.command_args)) openOnStart($)
-        }),
-      )
+      watch($, () => schedule($, () => startRun($, e.command_args)))
     }
     return result
   })
@@ -328,37 +285,21 @@ export const register: Register = (on, options) => {
     return result
   })
 
-  on('ui.close', async ($, e, next) => {
-    const result = await next(e)
-    if (e.id === PANE_ID && result.deny === undefined) {
-      session.paneOpen = false
-      if (e.origin.kind === 'person') {
-        watch($, () => {
-          if (session.run) session.run = personClosed(session.run)
-        })
-      }
+  on('ui.render', { component: 'AbovePrompt' }, ($, e, next) => {
+    const progress = active() && !session.hidden && !e.props.hasSurvey ? progressOf(session.run) : undefined
+    if (!progress) return next(e)
+    const { Box, Button, Text } = $.ui.resolve(e)
+    const hide = () => {
+      session.hidden = true
+      safeRedraw($)
     }
-    return result
-  })
-
-  on('command.run', { command: COMMAND_NAME }, async ($, e, next) => {
-    if (!active()) return next(e)
-    openPane($)
-    return {}
-  })
-
-  on('ui.render', { component: 'Pane', requestId: PANE_ID }, ($, e) => {
-    const { Box, Text } = $.ui.resolve(e)
-    const shown = session.run ?? session.restored
-    const lines = paneLines(shown, { now: Date.now(), columns: e.props.bodyColumns, rows: e.props.scroll.bodyRows, focused: e.props.isFocused, path: displayPath(shown?.planPath), error: session.error })
-    const color = { plain: undefined, dim: undefined, active: 'cyan', ok: 'green', warn: 'yellow', fail: 'red' } as const
     return (
       <Box flexDirection="column">
-        {lines.map(l => (
-          <Text color={color[l.tone]} dimColor={l.tone === 'dim'} bold={l.bold}>
-            {l.text || ' '}
-          </Text>
-        ))}
+        <Box>
+          <Text color={progress.halted ? 'red' : 'cyan'}>{barLine(progress, e.props.bodyColumns - HIDE_COLUMNS)} </Text>
+          <Button key="hide" label="Hide" dimColor onPress={hide} />
+        </Box>
+        {session.error ? <Text color="red">plan progress error: {session.error}</Text> : null}
       </Box>
     )
   })

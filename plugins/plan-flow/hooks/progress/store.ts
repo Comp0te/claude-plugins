@@ -1,8 +1,6 @@
 import type { Run } from './run'
 
 export const STORE_KEY = 'runs'
-export const PANE_ID = 'plan-progress'
-export const COMMAND_NAME = 'plan-progress'
 
 const KEPT_RUNS = 5
 

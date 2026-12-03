@@ -29,19 +29,15 @@ warning.
 | Session-start hook | `hooks/session-start.py` (registered in `hooks/hooks.json`) | Injects a short operating-rules block into the session and warns if the working-agreements import is missing, dangling or stale. When that import is delivering nothing at all, also injects the agreements verbatim, so an unconfigured install still has them in the main conversation. | `SessionStart` session event, matching `startup`, `clear`, or `compact`. |
 | Comment-budget hook | `hooks/comment-budget.py` (registered in `hooks/hooks.json`) | Counts the comment block just written against the budget in the working agreements (2 prose lines inline, 4 in a docstring) and says so when it is over. Reads only what the edit added, so existing comments are never flagged. Silence it with `PLAN_FLOW_COMMENT_BUDGET=off`. | `PostToolUse`, matching `Edit`, `Write`, and `MultiEdit`. |
 | Test-lock hook | `hooks/test-lock.py` (registered in `hooks/hooks.json`) | Remembers the test files written in a session. When a test run then fails, those files are locked, and an edit that changes or removes their existing lines asks you first; adding new lines is never blocked. Approving the prompt unlocks that file until the next failing run. Override the file and runner patterns with `PLAN_FLOW_TEST_LOCK_FILES` / `PLAN_FLOW_TEST_LOCK_RUNNERS` (regexes); silence it with `PLAN_FLOW_TEST_LOCK=off`. | `PreToolUse` and `PostToolUse` matching `Edit`, `Write`, `MultiEdit`; `PostToolUseFailure` matching `Bash`. |
-| Plan progress pane | `hooks/progress/` (registered under `modules` in `hooks/hooks.json`) | A side pane that follows a plan being executed: each task's status (pending, executing, review, committed, halted with its reason), the running executor's tool-call count and elapsed time, the attempt number on a re-dispatch, and each task's check results. It only observes — it adds nothing to any model's context and never delays a tool call. | Opens when you start executing a plan or the first task is dispatched, or through `/plan-progress`. Opened on its own, it waits for a terminal at least 144 columns wide; `/plan-progress` shows it at any width. |
+| Plan progress bar | `hooks/progress/` (registered under `modules` in `hooks/hooks.json`) | A one-row bar above the prompt that follows a plan being executed: the share of its tasks committed, as a bar, a percentage and a count, marked `halted` while a task is halted. It only observes — it adds nothing to any model's context and never delays a tool call. | Appears when you start executing a plan or the first task is dispatched; hides itself once every task in the plan is committed. Its `Hide` button hides it for a plan that stopped partway, until you start that plan again. |
 
 ## Options
 
 Set at install with `--config <key>=<value>`, or later with
 `claude plugin configure plan-flow@compote --values-stdin`:
 
-- `progressPane` — `auto` (default) opens the pane when you start executing a plan; `command`
-  opens it only through `/plan-progress`; `off` turns the pane and its observation off.
-- `progressCheckPattern` — a regular expression, matched against the program and subcommand words
-  of each part of an executor shell command (not its file names, paths, flags or quoted
-  arguments); a matching part is shown as a check in the pane, besides the task's own
-  verification commands.
+- `progressBar` — `on` (default) shows the progress bar while a plan is being executed; `off`
+  turns the bar and its observation off.
 
 ## Where plans live
 
@@ -135,7 +131,7 @@ whether the copy of the Code Comments rule embedded in the `comment-rules` cases
 `references/working-agreements.md`. Edit that rule and the second run fails until you run
 `python3 plugins/plan-flow/evals/sync-comment-rule.py --write` and re-measure the tier.
 
-`claude plugin test` and `tsc` cover the progress pane. `tsc` needs the engine's declaration
+`claude plugin test` and `tsc` cover the progress bar. `tsc` needs the engine's declaration
 files, which it writes into `plugins/plan-flow/.claude-plugin/types/` the first time the plugin
 is loaded.
 

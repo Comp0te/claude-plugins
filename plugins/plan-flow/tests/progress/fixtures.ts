@@ -102,20 +102,16 @@ export type Harness = {
   /** Runs every timer the hooks scheduled, and what they started, until nothing is left. */
   settle: () => Promise<void>
   invalidations: () => number
-  /** Every `$.ui.open` the module made. */
-  opened: { id: string; title?: string }[]
-  /** Every `$.command.register` the module made. */
-  registered: { name: string; description: string }[]
   /** The plugin's store, as `$.store` reads and writes it. */
   store: Map<string, unknown>
   /** How many `$.store.set` calls were made. */
   sets: () => number
   /** The delay of every `$.clock.after` the module armed, in order. */
   delays: number[]
-  /** What `$.ui.open` answers as `isPlaced`. */
-  placed: { value: boolean }
-  /** What the pane's render hook draws: the `Text` rows, in order. */
+  /** What the band's render hook draws: the `Text` rows, in order; `[]` when it passes. */
   render: (props?: Record<string, unknown>) => Promise<string[]>
+  /** Draws the band and presses its Button labelled `label`. */
+  press: (label: string) => Promise<void>
   /** The HEAD `git rev-parse` prints through `$.process.run`; every argv the module ran, in order. */
   head: { sha: string }
   ran: string[][]
@@ -123,12 +119,23 @@ export type Harness = {
   commit: (sha: string, files: string[]) => void
 }
 
+/** What the engine beneath answers when the band's hook passes. */
+export const PASSED = null
+
 const textsOf = (node: unknown): string[] => {
   if (typeof node === 'string' || typeof node === 'number') return [String(node)]
   if (Array.isArray(node)) return node.flatMap(textsOf)
   if (typeof node !== 'object' || node === null) return []
   const { tag, props } = node as { tag: string; props: { children?: unknown } }
   return tag === 'Text' ? [textsOf(props.children).join('')] : textsOf(props.children)
+}
+
+type ButtonNode = { label?: string; onPress: () => void }
+const buttonsOf = (node: unknown): ButtonNode[] => {
+  if (Array.isArray(node)) return node.flatMap(buttonsOf)
+  if (typeof node !== 'object' || node === null) return []
+  const { tag, props } = node as { tag: string; props: ButtonNode & { children?: unknown } }
+  return tag === 'Button' ? [props] : buttonsOf(props.children)
 }
 
 /**
@@ -148,10 +155,7 @@ export async function harnessOf(
   register(on as never, options)
   const timers: (() => void)[] = []
   const delays: number[] = []
-  const opened: Harness['opened'] = []
-  const registered: Harness['registered'] = []
   const store = new Map<string, unknown>(Object.entries(initialStore))
-  const placed = { value: true }
   const head = { sha: 'f00dfeed' }
   const ran: string[][] = []
   const history: { sha: string; files: string[] }[] = [{ sha: head.sha, files: [] }]
@@ -180,8 +184,7 @@ export async function harnessOf(
     },
     ui: {
       invalidate: () => { if (invalidateThrows) throw new Error('no redraw'); invalidated += 1 },
-      open: async (args: Harness['opened'][number]) => (opened.push(args), { isPlaced: placed.value }),
-      resolve: () => ({ Box: tag('Box'), Text: tag('Text') }),
+      resolve: () => ({ Box: tag('Box'), Button: tag('Button'), Text: tag('Text') }),
     },
     store: {
       get: async (key: string) => store.get(key),
@@ -190,7 +193,6 @@ export async function harnessOf(
         store.set(key, JSON.parse(JSON.stringify(value)))
       },
     },
-    command: { register: async (spec: Harness['registered'][number]) => void registered.push(spec) },
     process: {
       run: async (argv: string[]) => {
         ran.push(argv)
@@ -208,27 +210,28 @@ export async function harnessOf(
     const hit = handlers.find(h => h.pattern === event && matches(h.matcher, input as Record<string, unknown>))
     return hit!.hook($, input as never, async () => beneath as never)
   }
+  const drawBand = (props: Record<string, unknown>) =>
+    call('ui.render', { surface: 'terminal', component: 'AbovePrompt', props: { hasSurvey: false, bodyColumns: 72, ...props } }, PASSED)
   const flush = async () => {
     for (let i = 0; i < 50; i++) await Promise.resolve()
   }
   const harness: Harness = {
     call,
     invalidations: () => invalidated,
-    opened,
-    registered,
     store,
     sets: () => sets,
     delays,
-    placed,
     head,
     ran,
     commit: (sha, files) => {
       history.push({ sha, files })
       head.sha = sha
     },
-    render: async (props = {}) => {
-      const input = { surface: 'terminal', component: 'Pane', requestId: 'plan-progress', props: { bodyColumns: 72, scroll: { offset: 0, bodyRows: 40 }, ...props } }
-      return textsOf(await call('ui.render', input))
+    render: async (props = {}) => textsOf(await drawBand(props)),
+    press: async label => {
+      const button = buttonsOf(await drawBand({})).find(b => b.label === label)
+      if (!button) throw new Error(`no ${label} button drawn`)
+      button.onPress()
     },
     settle: async () => {
       while (timers.length > 0) {

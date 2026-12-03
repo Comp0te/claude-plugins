@@ -42,7 +42,7 @@ jobs:
       - run: python3 -m unittest discover -s tests/review-flow/awaiting-reply
 
   claude-cli:
-    name: manifests validate and the progress pane's tests pass
+    name: manifests validate and the progress bar's tests pass
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

@@ -134,7 +134,7 @@ its targets). Edit the source in `shared/`, never the copy, then run the sync.
 CI ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)) runs every check that costs
 nothing — the shared-block sync, the structure and hunk-map checkers, every unit-test suite,
 `claude plugin validate` on the marketplace and each plugin, and `claude plugin test` for
-plan-flow's progress pane. The workflow is the list of commands to run locally before a push.
+plan-flow's progress bar. The workflow is the list of commands to run locally before a push.
 `tsc -p plugins/plan-flow` stays local: it needs declaration files that Claude Code writes only
 when a session loads the plugin.
 

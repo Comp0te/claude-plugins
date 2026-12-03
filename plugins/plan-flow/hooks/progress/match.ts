@@ -1,59 +1,5 @@
 import type { PlanTask } from './plan'
 
-const normalize = (command: string) =>
-  command
-    .trim()
-    .replace(/^(cd\s+\S+\s*&&\s*)+/, '')
-    .replace(/^([A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, '')
-    .replace(/\s+/g, ' ')
-
-/** The command's parts: heredoc bodies are dropped, then it splits at `;`, `&&`, `||`, `|` and newlines. */
-function partsOf(command: string): string[] {
-  const kept: string[] = []
-  let delimiter: string | undefined
-  for (const line of command.split('\n')) {
-    if (delimiter !== undefined) {
-      if (line.trim() === delimiter) delimiter = undefined
-      continue
-    }
-    const heredoc = /(?<!<)<<(?!<)-?\s*(['"]?)([\w-]+)\1/.exec(line)
-    delimiter = heredoc?.[2]
-    kept.push(heredoc ? line.slice(0, heredoc.index) : line)
-  }
-  return kept.join(';').split(/&&|\|\||;|\|/).map(normalize).filter(p => p !== '')
-}
-
-/** A part's program and subcommand words: file names, paths, flags and quoted arguments say nothing about what runs. */
-const wordsOf = (part: string) =>
-  part
-    .split(' ')
-    .filter(w => !/[./"'<>=]/.test(w) && !w.startsWith('-'))
-    .join(' ')
-
-const plannedIn = (run: string, verification: readonly string[]) =>
-  verification.find(v => {
-    const p = normalize(v)
-    return run === p || run.startsWith(`${p} `)
-  })
-
-/**
- * Labels a shell command as a check: the matching Verification command, else the first part whose program or
- * subcommand words `pattern` matches, labelled with that part alone. `git` never counts.
- */
-export function checkLabel(command: string, verification: readonly string[], pattern: RegExp): string | undefined {
-  const parts = partsOf(command).filter(p => !/^git(\s|$)/.test(p))
-  const whole = normalize(command)
-  if (!/^git\s/.test(whole)) {
-    const planned = plannedIn(whole, verification)
-    if (planned) return planned
-  }
-  for (const part of parts) {
-    const planned = plannedIn(part, verification)
-    if (planned) return planned
-  }
-  return parts.find(p => pattern.test(wordsOf(p)))?.slice(0, 80)
-}
-
 /** Attributes a dispatch prompt to a task: the first `Task N` present in the plan, else the one task starting inside its line range. */
 export function taskForDispatch(prompt: string, tasks: readonly PlanTask[]): number | undefined {
   const named = /\bTask\s+(\d+)\b/.exec(prompt)
