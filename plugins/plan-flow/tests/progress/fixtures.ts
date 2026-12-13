@@ -117,6 +117,8 @@ export type Harness = {
   ran: string[][]
   /** Makes a commit of `files` and moves HEAD to it. */
   commit: (sha: string, files: string[]) => void
+  /** Empties the history, as in a repository with no commit yet. */
+  unborn: () => void
 }
 
 /** What the engine beneath answers when the band's hook passes. */
@@ -160,10 +162,10 @@ export async function harnessOf(
   const ran: string[][] = []
   const history: { sha: string; files: string[] }[] = [{ sha: head.sha, files: [] }]
   const logOf = (range: string) => {
-    const [from, to] = range.split('..')
+    const [from, to] = range.includes('..') ? range.split('..') : [undefined, range]
     const at = (sha: string | undefined) => history.findIndex(c => c.sha === sha)
-    if (at(from) < 0 || at(to) < 0) return { exitCode: 128, stdout: '', stderr: 'bad revision' }
-    const shown = history.slice(at(from) + 1, at(to) + 1).reverse()
+    if ((from !== undefined && at(from) < 0) || at(to) < 0) return { exitCode: 128, stdout: '', stderr: 'bad revision' }
+    const shown = history.slice(from === undefined ? 0 : at(from) + 1, at(to) + 1).reverse()
     return { exitCode: 0, stdout: shown.map(c => `@${c.sha}\n\n${c.files.join('\n')}\n`).join('\n'), stderr: '' }
   }
   let sets = 0
@@ -196,7 +198,11 @@ export async function harnessOf(
     process: {
       run: async (argv: string[]) => {
         ran.push(argv)
-        if (argv.join(' ') === 'git rev-parse --show-toplevel HEAD') return { exitCode: 0, stdout: `${CWD}\n${head.sha}\n`, stderr: '' }
+        if (argv.join(' ') === 'git rev-parse --show-toplevel HEAD') {
+          return head.sha === ''
+            ? { exitCode: 128, stdout: `${CWD}\nHEAD\n`, stderr: "fatal: ambiguous argument 'HEAD'" }
+            : { exitCode: 0, stdout: `${CWD}\n${head.sha}\n`, stderr: '' }
+        }
         if (argv[0] === 'git' && argv[1] === 'log') return logOf(argv[argv.length - 1]!)
         if (argv.slice(0, 3).join(' ') === 'git merge-base --is-ancestor') {
           const at = (sha: string | undefined) => history.findIndex(c => c.sha === sha)
@@ -226,6 +232,10 @@ export async function harnessOf(
     commit: (sha, files) => {
       history.push({ sha, files })
       head.sha = sha
+    },
+    unborn: () => {
+      history.length = 0
+      head.sha = ''
     },
     render: async (props = {}) => textsOf(await drawBand(props)),
     press: async label => {

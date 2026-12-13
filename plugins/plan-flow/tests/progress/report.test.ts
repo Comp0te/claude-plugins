@@ -45,6 +45,21 @@ describe('parseReport', () => {
     ].join('\n')
     expect(parseReport(text)).toEqual({ kind: 'review', readyPaths: ['src/a.ts', 'test/a.test.ts'] })
   })
+  test('a plain heading ended by a full stop starts its section', async () => {
+    const text = [
+      '1. Status: done. Not committed or staged.',
+      '',
+      '8. Ready to commit. I did not commit.',
+      '- Path to stage: `git add src/domain`',
+      '- Message: `Add domain layer`',
+    ].join('\n')
+    expect(parseReport(text)).toEqual({ kind: 'review', readyPaths: ['src/domain'] })
+  })
+  test('a git add after a label or a verb on its line is read', async () => {
+    const report = (line: string) => `**Status**: done.\n\n**Ready to commit** (I did not commit or stage anything):\n${line}\n- Do not add \`docs/\`.`
+    expect(parseReport(report('- Stage: `git add src/ui`'))).toEqual({ kind: 'review', readyPaths: ['src/ui'] })
+    expect(parseReport(report('- Run `git add src/app/env.ts src/routes`.'))).toEqual({ kind: 'review', readyPaths: ['src/app/env.ts', 'src/routes'] })
+  })
   test('a plain blocked status halts with its reason', async () => {
     expect(parseReport('Status: blocked — file moved\nContract not satisfied: none')).toEqual({ kind: 'halted', reason: 'file moved', readyPaths: [] })
   })

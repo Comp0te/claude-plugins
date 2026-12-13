@@ -39,6 +39,15 @@ describe('run reducer', () => {
     expect('a1' in run.unmatched).toBe(false)
   })
 
+  test('a follow-up dispatch naming a committed task leaves it committed', async () => {
+    const committed = mainCommitted(executorFinished(executorSpawned(base(), 'a1', 2, 5), 'a1', review([]), 6), 'c2', ['x.ts'], 7)
+    const named = executorSpawned(committed, 'fix', 2, 8)
+    expect(task(named, 2)).toMatchObject({ status: 'committed', executorId: 'a1', commitSha: 'c2' })
+    expect('fix' in named.unmatched).toBe(true)
+    const read = executorMatched(executorSpawned(committed, 'fix', undefined, 8), 'fix', 2, 9)
+    expect(task(read, 2)).toMatchObject({ status: 'committed', executorId: 'a1' })
+  })
+
   test('unknown agent returns the same object', async () => {
     const run = executorSpawned(base(), 'a1', 2, 5)
     expect(executorFinished(run, 'zz', review([]), 6) === run).toBe(true)

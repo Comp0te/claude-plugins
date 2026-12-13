@@ -30,7 +30,7 @@ export const session = {
   /** Set by the bar's Hide button; starting the plan again clears it. */
   hidden: false,
   persistArmed: false,
-  /** The HEAD last seen, and the queue that reads it so two reads never overlap. */
+  /** The HEAD last seen (`''` in a repository with no commit yet), and the queue that reads it so two reads never overlap. */
   head: undefined as string | undefined,
   headRead: Promise.resolve(),
 }
@@ -103,6 +103,13 @@ const safeRedraw = ($: Dollar) => {
 
 const failure = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+/** Redraws after the run changed, closing it first once every task is committed. */
+function changed($: Dollar, before: Run | undefined) {
+  if (session.run === before) return
+  if (isComplete(session.run)) closeRun($)
+  safeRedraw($)
+}
+
 function watch($: Dollar, observe: () => void) {
   const before = session.run
   try {
@@ -111,7 +118,7 @@ function watch($: Dollar, observe: () => void) {
     session.error = failure(error)
     safeRedraw($)
   }
-  if (session.run !== before) safeRedraw($)
+  changed($, before)
 }
 
 function schedule($: Dollar, fn: () => Promise<unknown> | unknown) {
@@ -124,7 +131,7 @@ function schedule($: Dollar, fn: () => Promise<unknown> | unknown) {
         session.error = failure(error)
         safeRedraw($)
       }
-      if (session.run !== before) safeRedraw($)
+      changed($, before)
     })()
   })
 }
@@ -163,19 +170,25 @@ const COMMITS_READ = 20
 async function headOf($: Dollar) {
   const { exitCode, stdout } = await $.process.run(['git', 'rev-parse', '--show-toplevel', 'HEAD'])
   const [root, sha] = stdout.trim().split('\n')
-  return exitCode === 0 && root && sha ? { root, sha } : undefined
+  if (!root || !sha) return undefined
+  if (exitCode === 0) return { root, sha }
+  // A repository with no commit yet echoes HEAD back unresolved.
+  return sha === 'HEAD' ? { root, sha: '' } : undefined
 }
 
-/** Credits every commit since the HEAD last seen; a HEAD that is not a descendant of it only resets the mark. */
+/** Credits every commit since the HEAD last seen, all of them when none was; a HEAD that is not a descendant of it only resets the mark. */
 function readHead($: Dollar) {
   const read = session.headRead.then(async () => {
     const was = session.head
     const head = await headOf($)
     session.head = head?.sha
-    if (was === undefined || head === undefined || head.sha === was || !session.run) return
-    const descends = await $.process.run(['git', 'merge-base', '--is-ancestor', was, head.sha])
-    if (descends.exitCode !== 0) return
-    const log = await $.process.run(['git', 'log', '--name-only', '--format=@%H', `-n${COMMITS_READ}`, `${was}..${head.sha}`])
+    if (was === undefined || head === undefined || head.sha === was || head.sha === '' || !session.run) return
+    if (was !== '') {
+      const descends = await $.process.run(['git', 'merge-base', '--is-ancestor', was, head.sha])
+      if (descends.exitCode !== 0) return
+    }
+    const range = was === '' ? head.sha : `${was}..${head.sha}`
+    const log = await $.process.run(['git', 'log', '--name-only', '--format=@%H', `-n${COMMITS_READ}`, range])
     if (log.exitCode !== 0) return
     const commits = log.stdout.split(/^@/m).filter(c => c.trim() !== '').reverse()
     for (const commit of commits) {
@@ -299,13 +312,6 @@ export const register: Register = (on, options) => {
       watch($, () => schedule($, () => startRun($, e.command_args)))
     }
     if (active() && WRITE_PLAN.test(e.command_name)) watch($, () => closeRun($))
-    return result
-  })
-
-  // A completed plan's bar stays at 100% until the next message.
-  on('prompt.submit', async ($, e, next) => {
-    const result = await next(e)
-    if (active() && isComplete(session.run)) watch($, () => closeRun($))
     return result
   })
 

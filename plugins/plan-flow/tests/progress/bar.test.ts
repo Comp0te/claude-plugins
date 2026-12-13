@@ -93,7 +93,7 @@ describe('band', () => {
     expect(await next.render()).toHaveLength(1)
   })
 
-  test('a completed plan stays at 100% until the next message, then gives way to the next plan', async () => {
+  test('the bar goes as soon as every task is committed, and gives way to the next plan', async () => {
     const h = await harnessOf({ [PLAN]: planText(1), [NEXT_PLAN]: planText(2) })
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()
@@ -102,10 +102,7 @@ describe('band', () => {
     h.commit('abc1234', ['src/a.ts'])
     await h.call('tool.call', { tool: 'Bash', command: 'git commit -am done' }, OK)
     await h.settle()
-    expect(session.run?.tasks[0]?.status).toBe('committed')
-    expect(await h.render()).toEqual(['Plan [████████████████████] 100% · 1/1 '])
-    await h.call('prompt.submit', { text: 'thanks' }, { text: 'thanks' })
-    await h.settle()
+    expect(session.run).toBeUndefined()
     expect(await h.render()).toEqual([])
     expect(fromStored(h.store.get(STORE_KEY))[0]?.tasks[0]?.status).toBe('committed')
     await h.call('classic.UserPromptExpansion', expansion(NEXT_PLAN))
@@ -113,13 +110,18 @@ describe('band', () => {
     expect(await h.render()).toEqual(['Plan [░░░░░░░░░░░░░░░░░░░░] 0% · 0/2 '])
   })
 
-  test('a message during an unfinished plan keeps the bar', async () => {
-    const h = await harnessOf(FILES)
-    await h.call('classic.UserPromptExpansion', expansion(PLAN))
+  test('a follow-up executor sent after the plan completed does not bring the bar back', async () => {
+    const h = await harnessOf({ [PLAN]: planText(1) })
+    await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
     await h.settle()
-    await h.call('prompt.submit', { text: 'go on' }, { text: 'go on' })
+    await h.call('classic.SubagentStop', stop('a1', REPORT_CLEAN))
+    h.commit('abc1234', ['src/a.ts'])
+    await h.call('tool.call', { tool: 'Bash', command: 'git commit -am done' }, OK)
     await h.settle()
-    expect(await h.render()).toEqual(['Plan [░░░░░░░░░░░░░░░░░░░░] 0% · 0/3 '])
+    await h.call('agent.spawn', spawnInput(EXECUTOR, `Plan: ${PLAN}. Fix the bug found in Task 1.`), { model: 'm', agentId: 'fix' })
+    await h.settle()
+    expect(await h.render()).toEqual([])
+    expect(fromStored(h.store.get(STORE_KEY))[0]?.tasks[0]).toMatchObject({ status: 'committed', commitSha: 'abc1234' })
   })
 
   test('writing a new plan removes the bar of one that stopped partway', async () => {

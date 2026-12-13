@@ -50,12 +50,15 @@ export function withPlan(run: Run, plan: readonly PlanTask[], now: number): Run 
   return touch(run, now, { tasks: [...kept, ...orphans] })
 }
 
+/** A committed task is never started again: a later executor naming it is a follow-up, tracked as unmatched. */
+const startable = (run: Run, n: number) => run.tasks.some(t => t.number === n && t.status !== 'committed')
+
 const start = (t: TaskRun, agentId: string, startedAt: number): TaskRun => ({
   ...t, status: 'executing', executorId: agentId, startedAt, finishedAt: undefined, reason: undefined,
 })
 
 export function executorSpawned(run: Run, agentId: string, task: number | undefined, now: number): Run {
-  if (task === undefined || !run.tasks.some(t => t.number === task)) {
+  if (task === undefined || !startable(run, task)) {
     return touch(run, now, { unmatched: { ...run.unmatched, [agentId]: { startedAt: now } } })
   }
   return touch(run, now, { tasks: mapTask(run, task, t => start(t, agentId, now)) })
@@ -63,7 +66,7 @@ export function executorSpawned(run: Run, agentId: string, task: number | undefi
 
 export function executorMatched(run: Run, agentId: string, task: number, now: number): Run {
   const early = run.unmatched[agentId]
-  if (!early || !run.tasks.some(t => t.number === task)) return run
+  if (!early || !startable(run, task)) return run
   const { [agentId]: _, ...unmatched } = run.unmatched
   return touch(run, now, { unmatched, tasks: mapTask(run, task, t => start(t, agentId, early.startedAt)) })
 }

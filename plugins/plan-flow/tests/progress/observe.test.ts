@@ -230,6 +230,18 @@ describe('observation', () => {
     expect(h.ran.some(argv => argv[1] === 'log')).toBe(false)
   })
 
+  test('the first commit of a repository with no commit yet is credited', async () => {
+    const h = await harnessOf({ ...FILES })
+    h.unborn()
+    await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 1 of ${PLAN}`), { model: 'm', agentId: 'a1' })
+    await h.settle()
+    await h.call('classic.SubagentStop', stop('a1', REPORT_CLEAN))
+    h.commit('first01', ['src/a.ts'])
+    await h.call('tool.call', { tool: 'Bash', command: 'git add src/a.ts && git commit -q -m scaffold' }, OK)
+    await h.settle()
+    expect(task(1)).toMatchObject({ status: 'committed', commitSha: 'first01' })
+  })
+
   test('a call that leaves HEAD where it was commits nothing, and executors never read HEAD', async () => {
     const h = await harnessOf({ ...FILES })
     await h.call('agent.spawn', spawnInput(EXECUTOR, `Task 2 of ${PLAN}`), { model: 'm', agentId: 'a1' })

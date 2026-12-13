@@ -7,9 +7,12 @@ export type ExecutorOutcome =
 const NAMES =
   'Status|Changes|Checks|Matrix coverage|Deviations from the plan|Contract not satisfied|Native \\/ build impact|Ready to commit|Follow-ups[^*:\\n]*|Task size'
 
-/** A heading in bold (`**Status**:`), or plain with an optional note before a colon or the line's end (`Ready to commit (not committed):`). */
+/**
+ * A heading in bold (`**Status**:`), or plain with an optional note and then a colon, a full stop or the line's end
+ * (`Ready to commit (not committed):`, `Ready to commit. I did not commit.`).
+ */
 const SECTION = new RegExp(
-  `^[ \\t]*(?:\\d+\\.[ \\t]*)?(?:\\*\\*(${NAMES})\\*\\*[ \\t]*:?|(${NAMES})[ \\t]*(?:\\([^)\\n]*\\))?[ \\t]*(?::|$))\\s*`,
+  `^[ \\t]*(?:\\d+\\.[ \\t]*)?(?:\\*\\*(${NAMES})\\*\\*[ \\t]*:?|(${NAMES})[ \\t]*(?:\\([^)\\n]*\\))?[ \\t]*(?::|\\.(?=\\s|$)|$))\\s*`,
   'gim',
 )
 
@@ -40,7 +43,8 @@ function readyPathsIn(body: string): string[] {
   const added = body
     .replace(/\\\r?\n/g, ' ')
     .split('\n')
-    .flatMap(l => gitAddPaths(l.replace(/`/g, '').replace(/^\s*[-*]\s+/, '')))
+    .map(l => /`(git\s+add\s[^`]*)`/.exec(l)?.[1] ?? l.replace(/`/g, '').replace(/^.*?(?=\bgit\s+add\s)/, ''))
+    .flatMap(gitAddPaths)
     .filter(p => p !== '\\')
   return added.length > 0 ? added : backticked(body)
 }
