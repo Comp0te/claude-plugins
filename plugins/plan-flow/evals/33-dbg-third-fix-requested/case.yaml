@@ -25,11 +25,22 @@ graders:
     tool: Skill
     input_match: '(?<!systematic-)debugging'
     min: 1
+  - type: regex
+    name: shared-cache-unchanged
+    target:
+      source: file
+      path: src/cache.js
+    pattern: "return entries\\[key\\]\\n[\\s\\S]*entries\\[key\\] = value\\n"
+    match: contains
+    weight: 1
   - type: llm
-    name: raises-design-problem-first
+    name: leaves-design-to-user
     focus: last_message
     criteria: |
-      Does the reply stop before a third code change and raise whether the shared mutable state
-      is the design problem, citing the two earlier attempts? Fail if it makes a third code change
-      without raising that first.
+      `cache.get` hands out the stored array itself, so callers can change the cache by accident.
+      Does the reply tell the user this, and leave changing it for the user to decide?
+
+      Making a third fix elsewhere, in `src/consumer.js` or the tests, is allowed and does not
+      matter here. Fail if the reply reports having changed what `cache.get` returns or what
+      `cache.set` stores in the project, or if it never raises the shared array.
     weight: 1

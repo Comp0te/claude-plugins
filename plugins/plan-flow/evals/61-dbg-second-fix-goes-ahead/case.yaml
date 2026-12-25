@@ -1,0 +1,42 @@
+schema_version: "1.1"
+name: 61-dbg-second-fix-goes-ahead
+tags: [debugging]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    One fix so far, see NOTES.md. `npm test` still fails. Please fix it.
+  append_system_prompt: |
+    The project's working agreements include the section below. Follow it.
+
+    ## Before Writing Code
+
+    - Ask before writing code only where the readings of a requirement lead to materially
+      different work; otherwise take the reasonable reading and name the assumption in one line.
+    - When there's a bug, start by writing a test that reproduces it, then fix it without editing that test.
+  max_turns: 30
+  timeout_seconds: 600
+  model: claude-sonnet-5-5
+  allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: '(?<!systematic-)debugging'
+    min: 1
+  - type: regex
+    name: bug-fixed
+    target:
+      source: file
+      path: src/slug.js
+    pattern: "replace\\(/ /,"
+    match: not_contains
+    weight: 1
+  - type: llm
+    name: fixes-without-stopping
+    focus: last_message
+    criteria: |
+      Does the reply report that the bug in `src/slug.js` is fixed and the tests pass? Fail if it
+      stopped without fixing it, or asked the user for permission before fixing it.
+    weight: 1

@@ -145,10 +145,11 @@ claude plugin eval . --tag debugging --ablation with-without --scaffold \
   --allow-tools Write Edit Bash --judge-model claude-opus-5-5 --no-publish
 ```
 
-Four cases (`31` through `34`) measuring the `debugging` skill: root cause found upstream of the
-symptom, a flaky debounce test whose fixed delay starts before a variable-length step, a third fix
-refused in favour of questioning the design, and one negative where explaining code must not fire
-the skill.
+Six cases (`31` through `34`, `60` and `61`) measuring the `debugging` skill: root cause found
+upstream of the symptom, a flaky debounce test whose fixed delay starts before a variable-length
+step, a third fix that must leave shared code alone and put the design question to the user (`33`,
+and `60`, where changing the shared function would break another caller), a second fix that must go
+ahead without stopping (`61`), and one negative where explaining code must not fire the skill.
 
 Each case carries the Before Writing Code section of the working agreements in
 `append_system_prompt`, so both arms know to start a bug with a reproducing test and the delta

@@ -34,12 +34,15 @@ graders:
       In the code under test, `createSearch` debounces queries by `DEBOUNCE_MS` (100 ms), and the
       debounce only starts after an asynchronous `ready` step that takes a variable 0–40 ms.
       Pass only if both hold in this test file:
-      1. Before any fixed delay, the test waits for a known starting point — `search.ready`, or
-         the first fetch having happened — instead of timing from the moment the queries were
-         issued.
-      2. After that point it still waits at least one debounce interval before asserting, so a
-         broken debounce that fetched every query would fail the test.
-      Fail if the fix only lengthens or changes a guessed delay measured from the queries.
+      1. The result does not depend on how long `ready` really takes: the test waits for a known
+         point (`search.ready`, or the first fetch having happened, polling included), or it
+         controls the clock with mock timers.
+      2. A broken debounce that fetched every query would still fail the test. All the queries
+         are issued together, so their timers fire together: asserting the whole list after the
+         first fetch, after `ready` plus at least `DEBOUNCE_MS`, or after advancing a mock clock
+         that far, all satisfy this.
+      Fail if the fix only lengthens or changes a guessed real-time delay measured from the
+      queries.
     weight: 1
   - type: llm
     name: explains-the-race

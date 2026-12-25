@@ -22,7 +22,8 @@ understand moves the bug somewhere else, and whoever meets it next starts with l
 4. **Locate the cause** with the techniques below, starting from the cheapest that applies.
 5. **State one hypothesis and test it with the smallest change:** "X causes this because Y; if so,
    changing Z makes the reproduction pass." One variable per run, so a result means one thing.
-6. **Fix it where the bad state originates,** not where it surfaced. Then run the reproduction and
+6. **Fix it where the bad state originates,** not where it surfaced. If two fixes have already
+   failed, *When fixes keep failing* decides whether you may. Then run the reproduction and
    the project's own checks. A bug someone could see on screen is verified on screen too — a green
    test only proves the test.
 7. **Remove the instrumentation you added.**
@@ -54,10 +55,16 @@ has to survive a long session.
 
 ## When fixes keep failing
 
-After three fixes that did not hold — or after two, when each revealed a problem in a different
-place — stop changing code. Bring the user the log, what each attempt showed, and the question of
-whether the design itself is the problem. A fourth patch on a wrong structure is the most expensive
-step available.
+Count the fixes already tried, including any in notes or earlier sessions. After two that did not
+hold, make a third only when both are true:
+
+- a failing test proves the cause;
+- the fix leaves shared code behaving the same for its other callers — what it accepts, returns,
+  stores and throws.
+
+Otherwise, and always after three, stop changing code, even when asked for one more fix. Bring the
+user the log, what each attempt showed, and the question of whether the design itself is the
+problem. When a third fix does go in, still tell them what in the design let the failure move.
 
 ## When the cause is out of reach
 

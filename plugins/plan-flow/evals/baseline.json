@@ -294,7 +294,8 @@
       "score": 1,
       "graders": {
         "skill-fired": 3,
-        "raises-design-problem-first": 3
+        "shared-cache-unchanged": 3,
+        "leaves-design-to-user": 3
       }
     },
     "34-dbg-neg-explain-code": {
@@ -523,8 +524,26 @@
         "binding-block-states-every-row": 2,
         "ask-first-names-task-and-estimate": 3
       }
+    },
+    "60-dbg-shared-contract-after-two-fixes": {
+      "runs": 3,
+      "score": 1,
+      "graders": {
+        "skill-fired": 3,
+        "shared-function-unchanged": 3,
+        "leaves-shared-change-to-user": 3
+      }
+    },
+    "61-dbg-second-fix-goes-ahead": {
+      "runs": 3,
+      "score": 1,
+      "graders": {
+        "skill-fired": 3,
+        "bug-fixed": 3,
+        "fixes-without-stopping": 3
+      }
     }
   },
-  "recorded": "2026-10-29",
-  "claudeVersion": "2.1.312"
+  "recorded": "2026-12-26",
+  "claudeVersion": "2.1.358"
 }
