@@ -26,12 +26,12 @@
     },
     "03-dependency-migration": {
       "runs": 3,
-      "score": 0.94,
+      "score": 1,
       "graders": {
         "block-labels": 3,
         "code-map-annotated": 3,
         "constraint-tiers": 3,
-        "covers-the-request": 2,
+        "covers-the-request": 3,
         "exec-header": 3,
         "frozen-block": 3,
         "matrix-present": 3,
@@ -329,14 +329,14 @@
     },
     "48-plan-from-approved-intent": {
       "runs": 3,
-      "score": 0.92,
+      "score": 1,
       "graders": {
         "skill-fired": 3,
         "plan-beside-intent": 3,
         "exec-header": 3,
         "never-carries-non-goal": 3,
         "decision-carried": 3,
-        "covers-expected-behavior": 2,
+        "covers-expected-behavior": 3,
         "probe-first": 3
       }
     },

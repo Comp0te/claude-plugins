@@ -16,7 +16,7 @@ TIER_FLAGS = {
     "intent":         ["--allow-tools", "Write", "Edit"],
     "review-reception": ["--allow-tools", "Write", "Edit", "Bash"],
 }
-COMMON_FLAGS = ["--ablation", "none", "--scaffold", "--judge-model", "claude-opus-5-5",
+COMMON_FLAGS = ["--ablation", "none", "--scaffold", "--judge-model", "claude-opus-5-6",
                 "--threshold", "0", "--no-publish", "--trust-plugin", "-j", "2"]
 
 SMOKE = {

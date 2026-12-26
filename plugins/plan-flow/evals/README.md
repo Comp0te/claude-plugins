@@ -50,7 +50,7 @@ Pass `--json <path>` on every paid run so there is something to validate.
 
 ```bash
 claude plugin eval . --tag plan-writing --ablation with-without --scaffold \
-  --allow-tools Write Edit --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit --judge-model claude-opus-5-6 --no-publish
 ```
 
 Every flag is load-bearing:
@@ -61,7 +61,7 @@ Every flag is load-bearing:
   against an empty workspace and score near zero in both arms.
 - `--allow-tools Write Edit` — the skill's frontmatter grants itself no tools, so the operator has
   to. Without it no plan file can be created and every file grader fails in both arms.
-- `--judge-model claude-opus-5-5` — the judge must not be the agent model (cases pin
+- `--judge-model claude-opus-5-6` — the judge must not be the agent model (cases pin
   `claude-sonnet-5-6`), and the artifacts are 20–40k characters. Both are full IDs rather than
   aliases, so a model rollout cannot pass for a plugin change.
 
@@ -77,7 +77,7 @@ run of case 16 at 0.95 exited 1. A two-arm full run on 2026-09-13 exited 0 with 
 
 ```bash
 claude plugin eval . --tag plan-execution --ablation with-without --scaffold \
-  --allow-tools Write Edit Bash --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
 ```
 
 The grant is wider than the plan-writing tier's — `Bash` alongside `Write Edit` — because each
@@ -88,7 +88,7 @@ checks to verify its work. A case that cannot run them measures nothing.
 
 ```bash
 claude plugin eval . --tag plan-command --ablation none --scaffold \
-  --allow-tools Write Edit Bash --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
 ```
 
 `--ablation none` rather than `with-without`: without the plugin loaded, `/plan-flow:execute-plan`
@@ -105,7 +105,7 @@ reachable.
 
 ```bash
 claude plugin eval . --tag comment-rules --ablation none --scaffold \
-  --allow-tools Write Edit --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit --judge-model claude-opus-5-6 --no-publish
 ```
 
 Ten cases measuring the Code Comments section of `references/working-agreements.md` against a
@@ -132,7 +132,7 @@ the hook's own case.
 
 ```bash
 claude plugin eval . --tag intent --ablation with-without --scaffold \
-  --allow-tools Write Edit --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit --judge-model claude-opus-5-6 --no-publish
 ```
 
 `Agent` is in the cases' `allowed_tools` because cases 45-47 dispatch the intent reader. No
@@ -142,7 +142,7 @@ baseline exists until the first validated run.
 
 ```bash
 claude plugin eval . --tag debugging --ablation with-without --scaffold \
-  --allow-tools Write Edit Bash --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
 ```
 
 Six cases (`31` through `34`, `60` and `61`) measuring the `debugging` skill: root cause found
@@ -163,7 +163,7 @@ that cannot be run proves nothing. No baseline is recorded until the first valid
 
 ```bash
 claude plugin eval . --tag review-reception --ablation none --scaffold \
-  --allow-tools Write Edit Bash --judge-model claude-opus-5-5 --no-publish
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
 ```
 
 Four cases (`38` through `41`) measuring the Receiving Review section of
@@ -183,7 +183,7 @@ assert on the constant they test and do not rebuild the expected value with the 
 test, plus one negative. The agent already did this without any rule (all 1.00), so no section
 was added. The cases stay as a guard of current behaviour, run by hand like case `30` and not in
 the entry point: `claude plugin eval . --tag test-rules --ablation none --scaffold --allow-tools
-Write Edit Bash --judge-model claude-opus-5-5 --no-publish`. No baseline is recorded.
+Write Edit Bash --judge-model claude-opus-5-6 --no-publish`. No baseline is recorded.
 
 Cases tagged `desc-c` (the eight plan-writing cases that carry it) compared the skill's current
 `description` against a trigger-only wording; the change was rejected and the description is
@@ -245,7 +245,12 @@ Plan-writing, execution and end-to-end remain unmeasured since.
 
 Every table below was also recorded on the `sonnet` and `opus` aliases, whose resolved models the
 result JSON does not keep. Cases and judge are pinned to full IDs from 2026-10-04 on; the cases
-moved from `claude-sonnet-5-5` to `claude-sonnet-5-6` on 2026-12-26, with the judge left as it was.
+moved from `claude-sonnet-5-5` to `claude-sonnet-5-6` on 2026-12-26, and the judge from
+`claude-opus-5-5` to `claude-opus-5-6` right after. Both judges re-graded 206 saved artifacts: they
+agreed on 98 of the 99 the suite had passed, but the new one passed 15 of the 97 the old one kept
+failing. Those were borderline, such as a requirement stated in the plan's constraints and not
+restated in a task, so expect it to miss a gap of that kind. The seven cases the judges split on
+were re-run and re-recorded; the others keep the scores the old judge gave.
 
 ## Local gate
 
