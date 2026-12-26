@@ -18,8 +18,9 @@ def verdict(stdin, viewer="me"):
     return run.stdout.split()[0]
 
 
-def pr(cross, login="stranger"):
-    return {"isCrossRepository": cross, "author": {"login": login} if login else None}
+def pr(cross, owner="stranger"):
+    return {"isCrossRepository": cross,
+            "headRepositoryOwner": {"login": owner} if owner else None}
 
 
 class ExecutionTrust(unittest.TestCase):
@@ -35,8 +36,13 @@ class ExecutionTrust(unittest.TestCase):
     def test_own_fork_ignores_case(self):
         self.assertEqual(verdict(pr(True, "Me")), "trusted")
 
-    def test_fork_by_deleted_account(self):
-        self.assertEqual(verdict(pr(True, None)), "untrusted")
+    def test_own_pr_from_foreign_fork(self):
+        data = {**pr(True, "some-org"), "author": {"login": "me"}}
+        self.assertEqual(verdict(data), "untrusted")
+
+    def test_fork_without_owner(self):
+        self.assertEqual(verdict(pr(True, None)), "unknown")
+        self.assertEqual(verdict({"isCrossRepository": True}), "unknown")
 
     def test_fork_without_viewer(self):
         self.assertEqual(verdict(pr(True), viewer=""), "unknown")
@@ -48,7 +54,7 @@ class ExecutionTrust(unittest.TestCase):
         self.assertEqual(verdict("HTTP 401"), "unknown")
 
     def test_field_missing_or_not_boolean(self):
-        self.assertEqual(verdict({"author": {"login": "me"}}), "unknown")
+        self.assertEqual(verdict({"headRepositoryOwner": {"login": "me"}}), "unknown")
         self.assertEqual(verdict(pr("false")), "unknown")
 
 
