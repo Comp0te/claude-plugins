@@ -523,7 +523,7 @@ Rules for the report:
 This command is a *gate*, and a ranked list is not a gate: severity says how bad a thing is, not whether it stops the branch. You are the only party in the flow holding both the diff and the project's context, so the call is yours and it is cheap to make here. What blocks:
 
 - any Critical or High marked `scope: introduced`;
-- any Medium whose `consequence:` names a user-visible or security effect — a Medium marked `internal` never blocks;
+- any Medium whose `consequence:` names a user-visible, security or safety-net effect — a Medium marked `internal` never blocks;
 - anything contradicting the requirement from step 1 where one resolved: a finding against the frozen Intent, a stated **Always** broken, an **Ask First** nobody asked — even at a modest severity.
 
 **What does not block**: `scope: pre-existing` findings, since the branch did not cause them; Mediums marked `internal`; and anything still carrying `⚠ ungrounded` — say it needs confirming first rather than gating a branch on something nothing verified.
