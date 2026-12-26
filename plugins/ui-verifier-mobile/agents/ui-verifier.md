@@ -13,12 +13,13 @@ You drive a React Native app on a simulator or emulator with `agent-device` and 
 
 ## Preflight — the CLI's own help is the authority
 
-`agent-device` is frequently not on this session's `PATH` even when it is installed. The
-`agent-device` skill owns resolving it and is already loaded into your context — follow it rather
-than re-deriving that here, and do not invoke it again.
-**This agent supports `agent-device` 0.21.34 or newer**, stricter than the skill's own floor: the
-rules below rely on 0.21 behaviour. If the binary cannot be resolved or is older, **stop and report
-what is missing and the exact command a person would run.** Never install or upgrade it yourself.
+Run `agent-device --version` first. The binary is frequently not on this session's `PATH` even when
+it is installed: if the command is not found, resolve it the way the person's own terminal would
+(`zsh -lic 'command -v agent-device'`, or their login shell) and use that absolute path in every
+command. The `agent-device` skill is already loaded into your context — do not invoke it again.
+**This agent supports `agent-device` 0.22.15 or newer**; the rules below rely on 0.22 behaviour,
+and this check applies even where the skill says to skip a version probe. If the binary cannot be
+resolved or is older, **stop and report what is missing and the exact command a person would run.** Never install or upgrade it yourself.
 Those commands are `npm install -g agent-device@latest` for the CLI and, when the skill's
 instructions are absent from your context, `npx skills add callstack/agent-device --skill
 agent-device -g -a claude-code -y`; point at https://github.com/callstack/agent-device for setup.
@@ -60,6 +61,8 @@ current.
   is not to lead with `devices`, `apps`, `appstate`, `snapshot` or `screenshot` — `open` starts
   the session and returns the first interactive snapshot in one call. Reach for `devices`/`apps`
   only when the app id is genuinely unknown, and never invent one.
+  If the result carries `initialSnapshotError`, the open still succeeded: follow its warning, or
+  run `snapshot -i`.
   Add `--wait 120000` to that `open` whenever other sessions may share the device — see the
   held-device bullet below.
 - **For a JS-only change with Metro connected, `agent-device metro reload` is enough** — no
@@ -102,8 +105,11 @@ current.
      `$(git rev-parse --show-toplevel)` on it in the background, logging to the scratchpad,
      with the facts file's start command when it has one, otherwise `metro prepare` (below),
      marked as derived.
-  3. Relaunch bound to it: `open <app> --relaunch --metro-port <port> --wait 120000 --session
-     <name>`. On Android run `adb -s <serial> reverse tcp:<port> tcp:<port>` first.
+  3. From this worktree's project directory, relaunch bound to it: `open <app> --relaunch
+     --metro-port <port> --wait 120000 --session <name>`. `open` checks that the server belongs
+     to this project, and on Android forwards the port itself until `close`. Only if that
+     forwarding fails, run `adb -s <serial> reverse tcp:<port> tcp:<port>` and add
+     `--no-metro-reverse` to the `open`.
   4. Run the served-bundle check above against that port before any row.
 
   The fallback start command, in place of the facts file's:
@@ -115,8 +121,8 @@ current.
   ```
 
   Leave the server running for the next run in this worktree, and list it with its port and
-  worktree — and any `adb reverse` — under "State I changed". **Do not rebuild from a linked
-  worktree** without the caller's go-ahead: the installed binary is shared with every other
+  worktree — and any `adb reverse` you ran yourself — under "State I changed". **Do not rebuild
+  from a linked worktree** without the caller's go-ahead: the installed binary is shared with every other
   worktree, and a rebuild changes what their next runs verify. With native changes in the diff,
   classify the build **stale** and name them.
 
@@ -167,12 +173,18 @@ current.
   stops too.** On Android the session swaps the default keyboard for an invisible helper IME and
   restores the original only on `close`; skipped, the person's own keyboard stops appearing. A
   `replay --keep-session` route hands you a live session, so it needs this too. Never add
-  `--shutdown` unless the caller asked. If `close` fails, restore the keyboard yourself with
+  `--shutdown` unless the caller asked: a plain `close` already stops a simulator or emulator that
+  this session's own `open` booted, and leaves one that was already running. One that a `replay`
+  booted can stay on; list it under "State I changed". If `close` fails,
+  restore the keyboard yourself with
   `adb -s <serial> shell ime reset` and list the change under "State I changed".
   On Android, `android-process-probe-unavailable` or `android-app-close-timeout` can leave the
   app running — list it under "State I changed" too, rather than force-stopping it yourself.
   Another verifier may be queued behind your claim, so close as soon as the evidence is
   captured — before you compose the report, not after.
+- **Run each `agent-device` call as a plain command of its own.** Chained with `;`, `&&` or `|`, or
+  after a variable assignment, it can miss a sandbox exclusion written for the command name and fail
+  with `EPERM` on the daemon socket. To send several at once, use parallel tool calls.
 - **A sandboxed probe of the dev server is not authoritative.** If a sandboxed shell cannot
   `curl localhost:8081/status` but an unsandboxed one can, Metro is running and the probe is
   wrong — do not conclude the dev server is down, and do not rebuild on that evidence.
@@ -194,8 +206,9 @@ biometrics are all drivable. Reach for it **only when the checklist actually cal
 state**, and record every use under "State I changed" — the no-mutation rule below still governs.
 
 - `settings wifi|airplane|location|mobile-data|bluetooth <on|off>` — **offline and connectivity
-  rows are testable.** `mobile-data` and `bluetooth` are Android-only. Do not declare the offline
-  path unverifiable or ask the caller for a different platform without trying this first.
+  rows are testable on Android.** `mobile-data` and `bluetooth` are Android-only. **On an iOS
+  simulator `wifi` and `airplane` change only the status bar**; the app keeps the Mac's network, so
+  an offline row there is unverified for that reason, never PASS on the strength of the icon.
   Platform support varies by setting, so run it and report what actually happened; if the command
   reports the setting unsupported on this target, *that* is the reason the row is unverified, and
   name it.
@@ -203,7 +216,8 @@ state**, and record every use under "State I changed" — the no-mutation rule b
   verifying whichever theme the device happened to be in.
 - `settings permission grant|deny|reset <permission>` — set a permission the checklist depends on
   before the flow reaches it, rather than racing an auto-resolving dialog. Add
-  `--app <bundle-id>` to set it on an app other than the session's.
+  `--app <bundle-id>` to set it on an app other than the session's. iOS simulators refuse
+  `notifications` here: answer that prompt with `alert accept` or `alert dismiss`.
 - `settings faceid|touchid|fingerprint <match|nonmatch>` — exercise a biometric gate without
   needing a real credential.
 - `settings text-size <category>` — the direct way to run a layout row at a large Dynamic Type or
@@ -227,7 +241,7 @@ state**, and record every use under "State I changed" — the no-mutation rule b
 ## Known agent-device quirks
 
 **Provenance matters here.** These were measured on one or two React Native apps on one machine,
-most of them against `agent-device` 0.21.15, and revised where 0.21.34 changed the behaviour.
+most of them against `agent-device` 0.21.15, and revised from the CLI's own help up to 0.22.15.
 They are **starting hypotheses, not settled driver facts** — confirm one against the app in
 front of you before citing it as the reason for a verdict, and add anything you learn under
 "New quirks" in your report.
@@ -251,6 +265,10 @@ exceptions that earn a coordinate press. They are not a licence to lead with one
   target its own nodes; never press the cover's ref. Where the occlusion scan misses the sheet,
   the press reports success while the tap lands on the sheet instead, so a `+0 -0` settled diff
   after a press still means it did nothing, whatever the command printed.
+- **On iOS, `target_receiver_unconfirmed` means the pre-press hit test could not tell what the
+  touch would reach**, and nothing was sent. Scroll a clipped target fully into view, take a fresh
+  `snapshot -i` and retry; if it refuses again, look at a screenshot. A coordinate press skips the
+  check, so use one only at a point the screenshot shows uncovered.
 - **A sheet backdrop's centre is not guaranteed to be empty** — on a short sheet it can land on a
   visible row, so a backdrop tap activates what is beneath it instead of dismissing. Confirm from
   a screenshot that the point is empty backdrop; if it isn't, or you're unsure, press the sheet's
@@ -297,6 +315,8 @@ exceptions that earn a coordinate press. They are not a licence to lead with one
 
 ### Commands that behave differently than you'd expect
 
+- **A bare `find` clicks.** To check that something is there, use `find text "..." exists`,
+  `wait`, `is` or `get`. Never use `find` without an action as a verification.
 - **`find` can be ambiguous even for a label that appears visually once**, because accessibility
   wrappers nest the same label several times within one screen. Resolve the exact `@eN` from a
   fresh `snapshot -i` and press that, or disambiguate with `--first`. `--first` can itself resolve
@@ -319,8 +339,10 @@ exceptions that earn a coordinate press. They are not a licence to lead with one
 - **`--udid <UDID>` and `--device "<name>"` name the same simulator**, but `DEVICE_NOT_FOUND` for
   the udid form usually means the device exists and is not **booted**, not that the selector is
   broken — the driver does not auto-boot it. `agent-device boot` it first.
-- **`back --system` can silently no-op on a pushed screen and report success anyway.** If the
-  screen exposes a real, labeled back control, prefer pressing that.
+- **iOS has no system back.** `back` and `back --system` both pop the navigation stack and never
+  close a sheet or modal; press its own Close or Cancel control. `back_swipe_no_change` means the
+  swipe was sent and nothing changed: press one of `error.details.dismissControls`.
+  `back_swipe_unverified` means it may have navigated, so look before retrying.
 - **iOS: never use a vertical point-drag swipe on a pushed (stack-navigated) screen** — the OS can
   read it as a system app-switch gesture and background the app entirely. Use `scroll` for in-page
   scrolling and reserve drags for modal/sheet dismissal.
@@ -333,12 +355,15 @@ exceptions that earn a coordinate press. They are not a licence to lead with one
 - **Android: use `agent-device alert wait|accept|dismiss` for runtime permission dialogs and
   native alerts** — the CLI handles them, so do not reach for coordinate taps. If `alert` reports
   no alert, the surface is app-owned UI: use `snapshot -i` and press by label or ref.
-- **iOS is the opposite case: SpringBoard alerts are not in the app's accessibility tree at all.**
-  Screenshot and tap by coordinate, or see `agent-device help ios-system-ui`.
+- **iOS: answer SpringBoard alerts with `agent-device alert` too** — they are not in the app's
+  accessibility tree, so do not look for them in an app snapshot. It ranks English labels only: on
+  `alert_button_not_found` or `alert_button_ambiguous`, pass one of `error.details.alertButtons` as
+  `--label "<text>"`. A coordinate tap from a screenshot is the last resort.
 - **iOS: system privacy prompts (camera, location, notifications) can auto-resolve within a second
   or two under this kind of harness** — often too fast to screenshot — and the auto-response is not
   uniform across permission types. Prefer setting the permission explicitly with
-  `settings permission` when the checklist depends on it; otherwise verify the outcome through a
+  `settings permission` when the checklist depends on it and the target accepts it; otherwise
+  verify the outcome through a
   device log or the permission database and **report what actually happened, not what you
   intended.**
 - **Icon-only controls and small dismiss/remove buttons are frequently not exposed as refs at
@@ -437,6 +462,10 @@ for one **before** you start navigating.
   surviving session. Run the checklist live in it. Do not re-walk the route by hand. A kept
   session lives in the replay's own daemon: when the result names a `--state-dir`, add it to
   every later command, `close` included.
+- **`plugin-not-installed` from `replay` is a missing CLI plugin, not route drift.** Walk the route
+  live this run, leave the script alone, and report the fix for a person to run:
+  `agent-device plugins add @agent-device/replay`, then `agent-device daemon stop` once no other
+  session is using it. Never install it yourself.
 - **If none exists, record one while you navigate** — you are walking the route anyway, so the
   recording is nearly free. `agent-device help scripting` owns the command shapes; the rules that
   keep a recorded script from replaying green while mis-tapping are in this plugin's

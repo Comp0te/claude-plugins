@@ -25,7 +25,7 @@ claude plugin install ui-verifier-mobile@compote --scope project   # from inside
 
 Two things must already be on the machine the agent runs on:
 
-- **The [`agent-device`](https://github.com/callstack/agent-device) CLI**, version `0.21.34` or
+- **The [`agent-device`](https://github.com/callstack/agent-device) CLI**, version `0.22.15` or
   newer. Only the current CLI is supported: the driver quirks are measured against it. It needs
   Node.js 22.12 or newer; see its
   [installation guide](https://oss.callstack.com/agent-device/docs/installation) for the
@@ -33,8 +33,13 @@ Two things must already be on the machine the agent runs on:
 
   ```bash
   npm install -g agent-device@latest
+  agent-device plugins add @agent-device/replay
+  agent-device daemon stop    # once no session is using it; the next command loads the plugin
   agent-device doctor
   ```
+
+  The `replay` plugin runs saved route scripts, which the core CLI no longer does since 0.22.
+  Without it the agent still works, but walks every route live.
 
 - **The `agent-device` skill**, which the agent declares in its frontmatter and uses to resolve
   the binary and route into the CLI's version-matched help. It ships in the same repository and
@@ -45,7 +50,8 @@ Two things must already be on the machine the agent runs on:
   ```
 
 The agent checks both before its first command, and when one is missing it stops and prints
-these commands instead of installing anything itself.
+these commands instead of installing anything itself. A missing `replay` plugin does not stop it;
+it reports the install command and continues.
 
 ## Project-specific facts
 

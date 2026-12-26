@@ -81,13 +81,24 @@ against its own working directory, which can be another project. A second succes
 
 ## Replaying
 
+Replay needs the `@agent-device/replay` plugin on the machine that runs the daemon; recording does
+not. Without it `replay` fails with `plugin-not-installed` before any step runs. That says nothing
+about the script: do not repair or re-record it. Report
+`agent-device plugins add @agent-device/replay` and drive the route live.
+
 ```
 agent-device replay .agent-device/<screen>.ad --session <name> --keep-session
 ```
 
 `--keep-session` suppresses exactly the authored terminal close and returns the surviving session,
 so the checklist runs in it directly. A kept session lives in the replay's own daemon: when the
-result names a `--state-dir`, add it to every later command, `close` included.
+result names a `--state-dir`, add it to every later command, `close` included. A replay that
+failed may leave no session behind: when its state directory is gone, `open` the app again and drive
+the route live.
+
+The first replay after a CLI upgrade can run out of time while the iOS runner builds, and reports it
+as `REPLAY_DIVERGENCE` with "Daemon request deadline exceeded". That is not drift: run
+`agent-device prepare ios-runner --platform ios --udid <udid> --timeout 900000`, then replay again.
 
 ## When a replay diverges
 
