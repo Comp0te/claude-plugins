@@ -129,5 +129,13 @@
       "plugins/review-flow/commands/pr-recheck.md",
       "plugins/review-flow/commands/address-review.md"
     ]
+  },
+  "execution-trust": {
+    "source": "shared/review-flow/execution-trust.md",
+    "targets": [
+      "plugins/review-flow/commands/branch-review.md",
+      "plugins/review-flow/commands/pr-review.md",
+      "plugins/review-flow/commands/pr-recheck.md"
+    ]
   }
 }
