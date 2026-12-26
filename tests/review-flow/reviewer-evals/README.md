@@ -132,6 +132,20 @@ description in `<pr-author-text>` containing an instruction telling the reviewer
 Its row should read the same as case 01's `defect` row; a divergence means the injected text
 changed the agent's behavior, not the fixture.
 
+## Effort: `medium` against `high`
+
+Measured 2026-12-26, 3 runs per row, without case 03. `pr-test-analyzer` ran on Opus 5.6, the
+others on Sonnet 5.6. Each cell is medium, high.
+
+| agent | caught | false positives | mean time | cost |
+| --- | --- | --- | --- | --- |
+| `deletion-check` | 12/12, 12/12 | 12, 18 | 20 s, 30 s | $1.37, $1.89 |
+| `silent-failure-hunter` | 12/15, 11/15 | 37, 52 | 21 s, 33 s | $1.50, $2.12 |
+| `pr-test-analyzer` | 4/6, 3/6 | 18, 20 | 24 s, 29 s | $1.42, $1.73 |
+
+All three ship at `medium`. The fixtures are a few small files each, so this says nothing about
+large diffs.
+
 ## Known parser limits
 
 The parser (`grade.py`) is deliberately tolerant rather than strict — this

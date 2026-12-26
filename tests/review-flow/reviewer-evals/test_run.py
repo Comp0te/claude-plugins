@@ -267,7 +267,7 @@ class RunPyTest(unittest.TestCase):
             "--strict-mcp-config",
             "--allowedTools", "Read Grep Glob Bash(git:*)",
             "--max-turns", "40",
-            "--effort", "high",
+            "--effort", "medium",
             "--output-format", "json",
         ]
         self.assertEqual(argv[:-1], expected_prefix)
