@@ -24,8 +24,8 @@ claude plugin install ui-verifier-web@compote --scope project   # from inside th
 
 Two things must already be on the machine the agent runs on:
 
-- **The [`agent-browser`](https://github.com/vercel-labs/agent-browser) CLI**, version `0.38.0`
-  or newer — the version whose snapshot-delta and ref semantics the agent's driver facts assume.
+- **The [`agent-browser`](https://github.com/vercel-labs/agent-browser) CLI**, version `0.45.1`
+  or newer — the version the agent's driver facts were measured on.
   The second command downloads Chrome for Testing on first use; the CLI's README covers Homebrew,
   Cargo and Linux dependencies.
 
