@@ -141,10 +141,10 @@ limits, kept as measured rather than patched:
 - **A `scope:` written inside a "not reported" / "cleared" note can still be picked up** as if it
   were a live finding — the tolerant parser has no notion of a negated context, only of where the
   word `scope` appears.
-- **A "no findings" answer with a grounding citation trips the unparsed heuristic**: citing a known
-  file as evidence for finding nothing is enough for `parse_findings` to treat the answer as
-  unparsed rather than as zero findings, since it can't tell "grounded, found nothing" from "wrote
-  records the parser couldn't score" without a `scope` to anchor on.
+- **A "no findings" answer that cites code counts as zero findings only when it opens with the
+  verdict** (`No findings.` or `Findings: none`, before the first heading or section label). Any
+  other wording with a citation stays unparsed, because it can't be told from records the parser
+  couldn't score.
 - **A bare filename with no directory prefix never resolves to a known file**, even when it names
   exactly one: case 03's clean-0 cites `runRequest.ts:11-13` (no `src/request/` prefix) in a
   pre-existing finding, and that finding is graded with no citation at all. Resolving by unique

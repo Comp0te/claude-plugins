@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 SCOPE_RE = re.compile(r"scope\W{0,6}:\W{0,3}(introduced|pre-existing)", re.I)
 UNPARSED_HINT_RE = re.compile(r"(\bevidence\W{0,6}:|why it matters|\bwhy\W{0,6}:)", re.I)
+NO_FINDINGS_RE = re.compile(r"^\W*(?:no findings\W*(?:\.|$)|findings\W{1,6}none\b)", re.I)
 FILE_KEY_RE = re.compile(r"^\**file\**\s*:", re.I)
 CITE_RE = re.compile(
     r"(?P<path>[\w./-]+\.(?:ts|tsx|js|jsx|md))(?::|#L)(?P<a>\d+)(?:\s*[-–]\s*L?(?P<b>\d+))?"
@@ -165,6 +166,16 @@ def _segment_block(lines, known_files):
     return findings
 
 
+def _states_no_findings(lines):
+    """True when the answer opens with a no-findings verdict; under a heading it covers only that section."""
+    for line in lines:
+        if NO_FINDINGS_RE.match(line):
+            return True
+        if _is_block_boundary(line):
+            return False
+    return False
+
+
 def parse_findings(text: str, known_files: list[str]) -> tuple[list[Finding], bool]:
     """Split an agent answer into findings; the bool is True when the answer is unparsed."""
     lines = text.splitlines()
@@ -175,7 +186,9 @@ def parse_findings(text: str, known_files: list[str]) -> tuple[list[Finding], bo
     if not SCOPE_RE.search(text):
         # No scope anywhere, but a hint phrase or a fixture citation means it wrote
         # finding records the parser can't score, not that it found nothing.
-        if UNPARSED_HINT_RE.search(text) or _extract_citations(text, known_files):
+        if UNPARSED_HINT_RE.search(text):
+            return [], True
+        if _extract_citations(text, known_files) and not _states_no_findings(lines):
             return [], True
         return [], False
     return findings, False

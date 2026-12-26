@@ -186,6 +186,29 @@ class SegmentationTests(unittest.TestCase):
         self.assertEqual(findings, [])
         self.assertTrue(unparsed)
 
+    def test_stated_no_findings_with_citations_is_zero_findings(self):
+        for opening in ("No findings.", "**No findings.** Nothing was lost.",
+                        "I read the diff.\n\nNo findings.", "I read the diff.\n\n**Findings:** none."):
+            text = opening + "\n\n**Cleared**\n- the guard at `src/a.ts:10` moved to `src/b.ts:5`\n"
+            with self.subTest(opening=opening):
+                self.assertEqual(([], False), grade.parse_findings(text, KNOWN))
+
+    def test_stated_no_findings_on_a_defect_is_a_miss(self):
+        text = "**No findings.**\n\n**Cleared**\n- `src/a.ts:42` still logs\n"
+        result = grade.grade_run(text, KNOWN, CASE, "defect")
+        self.assertFalse(result.unparsed)
+        self.assertIs(result.caught, False)
+
+    def test_no_findings_that_does_not_cover_the_whole_answer_stays_unparsed(self):
+        for text in (
+            "No findings in part 1.\n\nThe guard at `src/a.ts:10` is gone.",
+            "## Part 1\nNo findings.\n\n## Part 2\nThe comment at `src/a.ts:10` is stale.",
+            "No findings.\n\nfile: src/a.ts:10\nwhy: could break silently",
+            "The guard at `src/a.ts:10` moved; nothing else changed.",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(([], True), grade.parse_findings(text, KNOWN))
+
 
 class AlignedKeyRecordTests(unittest.TestCase):
     """Matrix rows for the key-aligned six-key record shape."""
