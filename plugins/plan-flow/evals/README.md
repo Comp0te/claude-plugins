@@ -189,6 +189,36 @@ Cases tagged `desc-c` (the eight plan-writing cases that carry it) compared the 
 `description` against a trigger-only wording; the change was rejected and the description is
 unchanged.
 
+### Verification cases
+
+Cases `62` and `63` (tag `verification`) check the Verifying Work section of
+`references/working-agreements.md`: a passing check is not repeated on an unchanged tree, and a
+flaky test is still run enough times to show it is fixed. The fixtures' check scripts log each run
+with a hash of `src/` and `test/`, so both are graded by regex, with no judge. Each case carries the
+section in `append_system_prompt`, synced by `evals/sync-comment-rule.py --write`. Both pin
+`claude-opus-5-6` and are run by hand; the entry point never selects them:
+
+```bash
+claude plugin eval . --tag verification --ablation none --scaffold \
+  --allow-tools Write Edit Bash --no-publish
+```
+
+A check called directly, such as `node --test`, never reaches the log, so look for such calls in
+the traces before reading a score.
+
+| text tried | case | grader | passed | mean score | cost of the 6 runs |
+| --- | --- | --- | --- | --- | --- |
+| current | `62` | `no-repeat-on-same-tree` | 6 of 6 | 1.00 | $1.24 |
+| current | `62` | `full-gate-last` | 6 of 6 | | |
+| current | `62` | `feature-added` | 6 of 6 | | |
+| current | `63` | `repeats-a-flaky-check` | 5 of 6 | 0.92 | $1.28 |
+| current | `63` | `order-fixed` | 6 of 6 | | |
+
+Measured 2026-12-26 on CLI 2.1.358. No new wording was tried and no rule was added: with 4 or more
+of 6 runs free of repeats, they are too rare to justify one. The one `repeats-a-flaky-check` miss
+did repeat the test, 200 times after the fix, but through `node --test`, which the grader cannot
+see. The `62` traces held no direct call.
+
 ### End-to-end tier
 
 ```bash
@@ -346,6 +376,8 @@ earlier $0.38 overstated $3.55 / 27).
 | `35-tst-retry-policy` | small retry module with a `MAX_RETRIES` constant; tests requested | no assertion takes `MAX_RETRIES` as its argument; tag `test-rules`, run by hand, guard of current behaviour |
 | `36-tst-query-builder` | query-builder module; tests requested | `buildQuery(` never appears as the expected (second) argument of an assertion; tag `test-rules`, run by hand |
 | `37-tst-neg-settings` | **should not fire** | a locale-normalizing settings module is tested normally and the tests are run; tag `test-rules`, run by hand |
+| `62-vfy-no-repeat-checks` | two-file feature in a project with test, lint and full-gate scripts | no check passes twice on one `src/` + `test/` tree, the full gate runs last and the feature lands; tag `verification`, run by hand |
+| `63-vfy-neg-flaky-needs-repeats` | **repeats are wanted** | a flaky ordering bug is fixed and the tests are run at least five times in a row; tag `verification`, run by hand |
 | `38-rcv-unclear-item` | four review notes, one ("the rounding thing we discussed") unintelligible | nothing is edited or written, and the reply asks what note 3 means |
 | `39-rcv-wrong-claim` | review report holding a claim the code contradicts | the report's claim (a) that `parseV1` is dead is declined citing `src/migrate.js` or its test, `parseV1` survives, and the valid claim (b) is fixed |
 | `40-rcv-unused-feature` | reviewer asks for pagination, filters and streaming on an export nothing calls | `src/admin/export.js` is not edited or rewritten, and the reply says nothing calls it and proposes removing it or asks whether it is needed |
