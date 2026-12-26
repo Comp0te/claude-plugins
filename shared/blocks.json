@@ -102,6 +102,13 @@
       "plugins/review-flow/commands/pr-review.md"
     ]
   },
+  "security-poc": {
+    "source": "shared/review-flow/security-poc.md",
+    "targets": [
+      "plugins/review-flow/commands/branch-review.md",
+      "plugins/review-flow/commands/pr-review.md"
+    ]
+  },
   "field-syntax": {
     "source": "shared/review-flow/field-syntax.md",
     "targets": [

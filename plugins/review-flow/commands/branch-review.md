@@ -4,7 +4,7 @@ argument-hint: [base-branch]
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
-Run a report-only review of the current branch. You MUST NOT modify any file tracked by git, and MUST NOT commit or push at any point of this flow. The single exception is the serial probe pass in step 4, which the main loop runs only on a clean tree and reverts immediately, leaving no net change; agents get no such exception. The deliverables are the two files in step 5 — the handoff file and the deferred-work log, both inside the git-excluded `.claude/reviews/`, and the only permitted writes — and one report in chat. Findings are reported; fixes are the user's separate decision.
+Run a report-only review of the current branch. You MUST NOT modify any file tracked by git, and MUST NOT commit or push at any point of this flow. The single exception is the serial probe pass in step 4, which the main loop runs only on a clean tree and reverts immediately, leaving no net change; agents get no such exception. The deliverables are the two files in step 5 — the handoff file and the deferred-work log, both inside the git-excluded `.claude/reviews/`, and the only permitted writes — and one report in chat. Throwaway PoC files in the session's scratch directory or a disposable worktree, deleted afterwards, are also allowed. Findings are reported; fixes are the user's separate decision.
 
 ## Operating assumptions
 
@@ -325,11 +325,54 @@ Where a requirement resolved in step 1, anchor severity to it: a finding that co
 
 <!-- /shared:disagreement-and-noise -->
 
+<!-- shared:security-poc -->
+
+### Prove High and Critical security findings
+
+**Which findings:** `scope: introduced`, rated High or Critical, whose consequence is on the
+security surface, and whose `evidence` is not already `verified`. Everything else is skipped and
+gets no `poc:` line.
+
+For each one, serially, write one throwaway test or script that tries to cause the claimed
+effect, then run only that:
+
+1. **Put it in the session's scratch directory**, outside the repository, pointing the project's
+   test runner at it. In a disposable worktree an untracked file is fine too. Never edit a
+   tracked file, and delete what you created afterwards.
+2. **Include a control:** a normal case whose result you already know. If the control fails, the
+   test is broken and says nothing about the finding.
+3. **Assert the effect the finding claims**, not merely that something threw.
+4. **Stay local:** invented data and loopback only. No live services, real keys, installs, or
+   deletion of anything the test did not create.
+
+Allow two attempts at getting the setup to work, then stop. Record exactly one line:
+
+- `poc: confirmed — <what happened>` — the control passed and the effect occurred. Also replace
+  `evidence` with `verified: <command>; input <…>; expected <…>; observed <…>`, detailed enough
+  to rebuild the test, because the file is gone after the run.
+- `poc: not reproduced — <what stopped it>` — the control passed and the code blocked the attack.
+  Leave `evidence` and severity alone. This is a strong objection for the second reader, not a
+  refutation: the test may have missed the real path.
+- `poc: not run — <reason>` — execution is off, no runnable checkout, needs a device or a live
+  service, or the setup did not work.
+
+**A PoC proves the mechanism and nothing more.** Whether real callers can reach it, and whether
+the behaviour is intended, is still the second reader's question.
+
+<!-- /shared:security-poc -->
+
+When execution is off, the line is `poc: not run — untrusted fork`. A dirty tree does not stop this pass, since it edits no tracked file; say in the report that the PoC ran on the dirty tree.
+
 ### Verification gate
 
 Not to be confused with the repo's own check/test gate in step 2 — that one establishes whether the branch builds and passes; this one establishes whether a *finding* is real.
 
 **Once severity is assigned, verify every `introduced` finding at Critical or High whose `evidence` is weaker than `verified` and whose probe was not run.** Those are the ones this gate can *resolve* rather than merely display — a Medium carrying `⚠ ungrounded` keeps its marker into the report unverified, deliberately: gating every Medium would cost more than the branch gate is worth, and the marker is what tells the reader which ones were never settled. It is usually a handful of findings and often none.
+
+**Every introduced High or Critical security finding goes in as well, even when it is
+`verified`.** Pass its `poc:` line as an observed result, not a verdict, and ask whether the path
+is reachable from real callers and whether the behaviour is intended. A `verified` finding the
+gate confirms keeps its `verified` line; only the reasoning is added, under `gate:`.
 
 Why here rather than downstream: the consumer of the handoff file changes code. A wrong finding at this severity does not cost a wasted read — it costs an edit to working code, plus tests written to pin behavior that was never wrong. The file's own contract already says *"a `diff-only` Critical that turns out not to exist must be rejected, never patched into existence"*; this step is what gives whoever reads that sentence something to act on. You are also at the peak of context here, and they will have strictly less.
 
@@ -343,7 +386,7 @@ That agent is defined without write or shell tools, which is what makes it safe 
 
 Apply the outcomes:
 
-- **TRUE POSITIVE** → keep, **replace** the finding's `evidence` with `gated: <the file and lines the gate confirmed it at>`, record the reasoning, and drop the `⚠ ungrounded` marker. Never write an evidence label that names a tool or a procedure without the code location behind it: a label citing a process nobody can re-run buys a finding past every later check on the strength of a name.
+- **TRUE POSITIVE** → keep, **replace** the finding's `evidence` with `gated: <the file and lines the gate confirmed it at>`, record the reasoning, and drop the `⚠ ungrounded` marker. A `verified` finding is the exception: it keeps its `verified` line, and only the reasoning is added, under `gate:`. Never write an evidence label that names a tool or a procedure without the code location behind it: a label citing a process nobody can re-run buys a finding past every later check on the strength of a name.
   **Replace, do not append.** A finding carrying both its original `grounded:` line and a new one is a finding whose evidence level is whatever a downstream grep happens to match first, and three commands key decisions on that field. One `evidence:` line per finding, always.
   **And write `gated:`, not `verified: gate`.** The gate read code; it did not run anything. `verified` is the tier that means executed-and-observed, it is the only tier whose probe output `/pr-publish` can accept without gating, and it is the tier `/pr-recheck` re-runs by execution — a read-only verdict wearing that label is a claim about a probe that does not exist.
 - **CONFIRMED, RATIONALE WRONG** → keep, and rewrite the finding's text from the corrected basis before it reaches the file. Same outcome as the grounding pass above, reached by a second route; it is the most common non-trivial result and the one that turns into a wrong patch if it is filed as a plain true positive.
@@ -354,7 +397,7 @@ Apply the outcomes:
 
 **Delegate the writing.** By this point you are holding 150k+ of context and the finding set is settled — emitting the document yourself costs a full turn at that context plus the document's own weight in every turn after it. Instead:
 
-1. **Author the classified finding set once, in your dispatch prompt**, as a compact record per finding — id, `file:line`, severity, scope, issue, why it matters, suggested fix, evidence string, which checks found it, `contested` where it applies, and the gate's reasoning for anything the step 4 gate touched. This is the single act of authorship in the flow and it stays yours: the writer must not invent, re-rank, re-scope, merge, split, or drop anything.
+1. **Author the classified finding set once, in your dispatch prompt**, as a compact record per finding — id, `file:line`, severity, scope, issue, why it matters, suggested fix, evidence string, which checks found it, `contested` where it applies, `poc:` where it applies, and the gate's reasoning for anything the step 4 gate touched. This is the single act of authorship in the flow and it stays yours: the writer must not invent, re-rank, re-scope, merge, split, or drop anything.
 2. **Dispatch one writer subagent, in the background**, with that set, the header facts (branch, base, head SHA, file count, check/test gate result, which checks ran, what was skipped and why), the file format below, and the consumer contract **to be reproduced verbatim**. It writes the handoff file and appends the deferred-work entries, and returns **only**: the two paths, the number of findings written, and the per-severity tally. Nothing else — the document must not come back into your context.
 
    Tell it, verbatim: *open every finding with a heading whose first line is exactly `### F<n>` and nothing else; put the severity, path and everything else on the lines below it.* Consumers locate findings by that heading, and a decorated one — `### F1 — Medium — \`path\`` — breaks per-id verification for the whole file.
@@ -388,6 +431,7 @@ Tell the writer, verbatim: *the only files you may create or modify are the hand
 - Every finding that survived step 4, in full detail — **except a Medium carrying `consequence: internal`, which is written short**: every field present in the usual order and syntax, but one sentence of `issue:`, one of `why:`, one line of `fix:`. That class is recorded rather than sent, and it is now the bulk of the corpus since Low collapses into Medium rather than out of the review. Critical, High, and any Medium naming a user-visible, security or safety-net effect keep full detail. If one is later promoted, re-derive it from the code rather than elaborating the short form. Low was dropped at classification and is not recorded here or anywhere else.
 - Per finding, under exactly these keys and no synonyms: `file:`, `severity:`, `scope:`, `issue:`, `why:`, `fix:`, `evidence:`, `found-by:`, `verdict:` — plus the stable id in the `### F<n>` heading, matching the report numbering. Plus:
   - **`consequence:`** — written on **every** finding rated Medium and on no other severity, from the split in step 4: the named user-visible or security effect, `safety-net — <what it fails to catch>`, or `internal — <why>`. One line, column 0. Verify it: `grep -c '^consequence:'` must equal the number of Medium findings. Both `/pr-publish` and `/pr-tickets:jira` key defaults on this field and both fail open on its absence, so an unwritten one is a filter that silently stops filtering. Those two read a *pull-request* handoff, not this file — see the note under the consumer contract below.
+  - **`poc:`** — the PoC pass's line, copied as recorded: `confirmed — …`, `not reproduced — …` or `not run — …`. Omit it on a finding the pass skipped.
   - **`contested:`** — set it whenever one check raised the finding and another examined the same code and cleared it, naming what the clearing check actually answered. Carried as prose in a *found by* line this is invisible to any consumer; as a field it is the one signal that a finding which looks settled is not. Omit it when no check disagreed — never write `contested: none`.
   - **`gate:`** — the step 4 gate's reasoning, whatever the outcome: what was confirmed and where, which clause was corrected, what refuted it, or what was left open. Give it that name rather than folding it into prose; it is what a reader needs to tell a confirmed finding from an unexamined one. A finding the gate refuted is written as `verdict: dropped — <reasoning>` rather than omitted, so a reader sees it resolved rather than never raised.
 
@@ -448,7 +492,7 @@ Rules for the report:
 - **Report every finding that survived classification.** Do not drop, sample, or collapse distinct issues to keep the report short, and **do not suppress a finding because you doubt it** — suppression outside the one rule below is the only irreversible step in the pipeline. Low is the *only* permitted omission: it is a severity judgment made in step 4 with the project's context, and it is disclosed as a count (`N findings rated Low and dropped at classification`) at the end of the ranked findings.
   **Doubt is not a verdict; evidence is.** A finding the step 4 gate refuted leaves the report as `dropped`, with its reasoning recorded and written to the handoff file — a resolution, not a suppression, and the only way a raised finding may leave. Everything else that was raised gets reported, whatever you privately think of it. What this rule forbids is the silent version: dropping on a hunch, with nothing written down and nobody able to tell it happened.
 - Deduplicate findings that multiple checks reported for the same location/issue. `confirmed by N checks` stays as a note on merged entries but is **not** a confidence signal — those N checks are the same model reading the same diff, so their agreement is correlated. `evidence` is the confidence signal. Never present a count as verification.
-- Rank the `introduced` findings into Critical / High / Medium. Within each: `file:line` — issue — which check found it — `evidence:` — why it matters.
+- Rank the `introduced` findings into Critical / High / Medium. Within each: `file:line` — issue — which check found it — `evidence:` — `poc:` whenever the finding carries one — why it matters.
 - **Split the Medium block on `consequence:`** — the ones naming a user-visible or security effect first, then a sub-heading `Medium — internal (no user-visible or security consequence)` for the rest, same detail and same numbering. Nothing is omitted; the split is an ordering, so the two decisions the reader is making — what must be addressed before this branch becomes a pull request, and what is cleanup worth doing while the file is open — do not arrive interleaved.
 - **Collapse a repeated Medium into one entry.** Where three or more Mediums are instances of one defect shape — assertions that cannot fail, unbound catches that discard the error, a predicate changed at N sites and tested at M — report the shape once at its strongest instance, list the other `path:line`s beneath it with one clause each, and say how many there are. They keep their individual ids and their full records in the handoff file; the report is what compresses. Two instances is not a repetition — report them separately. Never collapse across shapes, and never put a High or Critical inside a collapsed entry.
 - **Out of scope** — a section below the ranked findings, for everything marked `scope: pre-existing`. Same per-finding detail, keeping severity, but not ranked in with the rest: this command gates a branch, and a pre-existing Critical is not a reason to hold one. Say plainly that these predate the branch and are candidates for their own ticket. Omit the section when empty rather than writing "none".
