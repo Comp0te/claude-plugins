@@ -34,7 +34,7 @@ async function pollUntil<T>(
 }
 ```
 
-The `description` and the timeout error make a hung wait diagnosable: the failure says what was
+`what` and the timeout error make a hung wait diagnosable: the failure says what was
 awaited instead of just timing out.
 
 ## Prefer the framework's helper

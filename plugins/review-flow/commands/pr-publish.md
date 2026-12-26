@@ -1,5 +1,5 @@
 ---
-description: Publish selected findings from a /pr-review handoff file as comments on a GitHub PR. Every finding not backed by an executed check is re-verified against the PR's own source first, and nothing is posted without explicit approval of the exact payload.
+description: Publish selected findings from a /pr-review handoff file as comments on a GitHub PR. Every finding is re-verified against the PR's own source first, unless an earlier gate already confirmed it or its claim is exactly what a check printed, and nothing is posted without explicit approval of the exact payload.
 argument-hint: <pr-number>
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->

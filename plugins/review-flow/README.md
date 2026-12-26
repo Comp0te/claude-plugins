@@ -12,7 +12,7 @@ pushes. Nothing is posted, committed or pushed without explicit approval of the 
 | --- | --- |
 | `/review-flow:branch-review [base-branch]` | Pre-PR review of the current branch. Report-only — never modifies tracked files, never commits or pushes. |
 | `/review-flow:pr-review <pr-number\|pr-url>` | Read-only review of a GitHub PR. Never posts anything. |
-| `/review-flow:pr-publish <pr-number>` | Publishes a subset of a `pr-review`'s findings as inline PR comments. Re-verifies every finding not backed by an executed check against the PR's source, shows the exact payload, and posts only after approval. |
+| `/review-flow:pr-publish <pr-number>` | Publishes a subset of a `pr-review`'s findings as inline PR comments. Re-verifies every finding against the PR's source, unless an earlier gate already confirmed it or its claim is exactly what a check printed, shows the exact payload, and posts only after approval. |
 | `/review-flow:pr-recheck <pr-number>` | After the PR's author pushes in response to published comments: judges which findings the new commits closed, reviews the incremental diff, and updates the handoff. Separates the author's work from a base branch that moved underneath a stacked PR. Never posts anything. |
 | `/review-flow:address-review <pr-number>` | Author side: collects review comments and failing checks still waiting on you, verifies each against the code, fixes the justified ones locally and drafts replies for the rest. Commits, pushes and replies only after you approve the exact payload. |
 

@@ -127,7 +127,7 @@ This is self-reported and therefore soft: it separates "I ran something" from "I
 
 <!-- /shared:evidence-levels -->
 
-**A fifth level exists but no agent may write it: `gated: <file:lines>`.** It is written only by the step 4 verification gate, and it means *a second reader confirmed the claim against the code* — strong evidence, and still evidence produced by reading. Keep it distinct from `verified`, which asserts that something was **executed and observed**: collapsing the two makes the gate's own output into the label that exempts a finding from the gate, and leaves `/pr-recheck` hunting for a probe description that was never written. Where both apply, `verified` wins and the gate's confirmation goes in the recorded reasoning.
+**A fifth level exists but no agent may write it: `gated: <file:lines>`.** It is written only by the step 4 verification gate, and it means *a second reader confirmed the claim against the code* — strong evidence, and still evidence produced by reading. Keep it distinct from `verified`, which asserts that something was **executed and observed**: collapsing the two passes a read-only verdict off as a measurement, and leaves `/pr-recheck` hunting for a probe description that was never written. Where both apply, `verified` wins and the gate's confirmation goes in the recorded reasoning.
 
 ### The consequence bar (tell every agent, verbatim)
 
@@ -306,7 +306,7 @@ Apply the outcomes:
 
 - **TRUE POSITIVE** → keep, **replace** the finding's `evidence` with `gated: <the file and lines the gate confirmed it at>`, record the reasoning, and drop the `⚠ ungrounded` marker. Never write an evidence label that names a tool or a procedure without the code location behind it: a label citing a process nobody can re-run buys a finding past every later check on the strength of a name.
   **Replace, do not append.** A finding carrying both its original `grounded:` line and a new one is a finding whose evidence level is whatever a downstream grep happens to match first, and three commands key decisions on that field. One `evidence:` line per finding, always.
-  **And write `gated:`, not `verified: gate`.** The gate read code; it did not run anything. `verified` is the tier that means executed-and-observed, it is the tier `/pr-publish` lets past its own gate unexamined, and it is the tier `/pr-recheck` re-runs by execution — a read-only verdict wearing that label is a claim about a probe that does not exist.
+  **And write `gated:`, not `verified: gate`.** The gate read code; it did not run anything. `verified` is the tier that means executed-and-observed, it is the only tier whose probe output `/pr-publish` can accept without gating, and it is the tier `/pr-recheck` re-runs by execution — a read-only verdict wearing that label is a claim about a probe that does not exist.
 - **CONFIRMED, RATIONALE WRONG** → keep, and rewrite the finding's text from the corrected basis before it reaches the file. Same outcome as the grounding pass above, reached by a second route; it is the most common non-trivial result and the one that turns into a wrong patch if it is filed as a plain true positive.
 - **FALSE POSITIVE** → `dropped — <the failing gate and its reasoning>`. Write it into the handoff file as dropped-with-reason rather than deleting it: a check did raise it, and a reader deserves to see it resolved rather than never mentioned.
 - **INCONCLUSIVE** → keep, keep the `⚠ ungrounded` marker, and say what was left open.

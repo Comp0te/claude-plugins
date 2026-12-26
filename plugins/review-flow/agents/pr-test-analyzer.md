@@ -67,7 +67,7 @@ So: when a gap would be proved by a mutation, **describe the probe precisely and
 
 A probe worth describing is one whose regression would be user-visible, security-relevant, or data-destroying. Below that bar the evidence rules above are sufficient on their own.
 
-**Where a targeted check *is* allowed, run it only in the directory your brief names as runnable** — never in whatever directory you happen to start in, and never in the tree you were given to read. That tree is frequently a bare source extract with no `node_modules`, and the checkout you would fall back to is frequently at the merge base rather than the head under review. A suite run there is not weaker evidence, it is evidence about different code, and nothing downstream can tell the difference — least of all the publishing step, which lets `verified` past its gate unexamined. If the brief names no runnable path, no runner can start this run: settle what you can by reading and mark it `grounded`, never `verified`.
+**Where a targeted check *is* allowed, run it only in the directory your brief names as runnable** — never in whatever directory you happen to start in, and never in the tree you were given to read. That tree is frequently a bare source extract with no `node_modules`, and the checkout you would fall back to is frequently at the merge base rather than the head under review. A suite run there is not weaker evidence, it is evidence about different code, and nothing downstream can tell the difference — least of all the publishing step, whose gate only reads code and cannot see where a check ran. If the brief names no runnable path, no runner can start this run: settle what you can by reading and mark it `grounded`, never `verified`.
 
 **Gap Shapes:**
 

@@ -157,7 +157,7 @@ Give agents the result as a fact — "the gate passes at this head: <suites/test
 - **Worktree mode** → the worktree is a bare source checkout with **no `node_modules`**, so a runner cannot start in it; and the repository root, which does have them, sits at the **merge base**. Unless you first symlink dependencies into the worktree — same lockfile test as *Running the probes* in step 5 — the honest value is `none`.
 - **Diff-only (cross-repo)** → `none`.
 
-Getting this wrong is the most expensive silent failure available to this flow: an agent that runs a test from wherever it started records `evidence: verified`, and `verified` is the one tier `/pr-publish` lets past its gate unexamined. A wrong claim measured at the merge base then reaches the pull request's author carrying the strongest label this pipeline has.
+Getting this wrong is the most expensive silent failure available to this flow: an agent that runs a test from wherever it started records `evidence: verified`, and `/pr-publish`'s gate only reads code, so it cannot see that the probe ran in the wrong place. A wrong claim measured at the merge base then reaches the pull request's author carrying the strongest label this pipeline has.
 
 The worker cap matters more than it looks: the runner defaults to one worker per core minus one, so each agent that starts a suite can claim most of the machine, and several agents doing it at once oversubscribe it many times over.
 
@@ -191,7 +191,7 @@ This is self-reported and therefore soft: it separates "I ran something" from "I
 
 <!-- /shared:evidence-levels -->
 
-**A fifth level exists but no agent may write it: `gated: <file:lines>`.** It is written only by `/pr-publish`'s verification gate, and it means *a second reader confirmed the claim against the code at the head SHA* — strong evidence, and still evidence produced by reading. Keep it distinct from `verified`, which asserts that something was **executed and observed**: collapsing the two makes the gate's own output into the label that exempts a finding from that same gate on a later round, and leaves `/pr-recheck` looking for a probe description that was never written. Where both apply, `verified` wins and the gate's confirmation goes in the recorded reasoning.
+**A fifth level exists but no agent may write it: `gated: <file:lines>`.** It is written only by `/pr-publish`'s verification gate, and it means *a second reader confirmed the claim against the code at the head SHA* — strong evidence, and still evidence produced by reading. Keep it distinct from `verified`, which asserts that something was **executed and observed**: collapsing the two passes a read-only verdict off as a measurement, and leaves `/pr-recheck` looking for a probe description that was never written. Where both apply, `verified` wins and the gate's confirmation goes in the recorded reasoning.
 
 ### The consequence bar (tell every agent, verbatim)
 
