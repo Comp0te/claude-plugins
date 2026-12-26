@@ -71,11 +71,20 @@ Nothing awaiting after the skip rule in section 9 and every check green: report 
 
 Per failing check, `gh run view <run-id> --log-failed | tail -200` into scratch; locate the failing test or step; then classify:
 
-- `real` — the failure is in a file the PR changed and reproduces locally. It joins the comment set as a defect item.
+A failure's **signature** is its failing step plus its first error line. For the base's side of the comparison, read completed runs of the same workflow: `gh run list --branch <base> --workflow <workflow> --status completed --limit 10 --json conclusion,headSha,databaseId`, newest first, then `--log-failed` on the failed ones.
+
+- `real` — it reproduces locally and no base run shows the same signature, whether or not the failing file is in the diff: a change can break a caller it never touched. Where the workflow has no completed run on the base, it is still `real`, with "base status unknown" in the evidence. It joins the comment set as a defect item.
+- `base-red` — it reproduces locally and a base run shows the same signature. Not this pull request's defect: no change, no re-run. If the newest completed base run is green, record "fixed on base at `<sha>`".
 - `flaky` — it passes locally (run the one test, bounded parallelism) **and** the same failure signature appears on the base branch or an earlier run of this PR (`gh run list --branch <base> --workflow <workflow> --limit 10 --json conclusion,headSha,databaseId`, then `--log-failed` on a matching failure). Proposed for re-run; no code change.
 - `infra` — runner, network or cancelled, with no test failure in the log. Proposed for re-run.
 - `unknown` — no evidence either way. Reported; no re-run proposed, no change.
 - `pending` — wait with `gh pr checks <N> --watch --interval 30` under a 600000 ms tool timeout, then triage. Still running after that: reported as pending.
+
+**A `flaky` or `infra` check is proposed for re-run only when all of these hold**; otherwise report which one failed:
+
+- The payload carries no commit. A push starts new runs, and the old ones judge a commit nobody will merge.
+- `gh run view <run-id> --json attempt -q .attempt` is `1`. One re-run per commit, whoever started it.
+- Nothing that would run deploys, publishes or migrates data. `--failed` also runs every job that depends on a failed one, so read the workflow file at `headRefOid` and follow `needs:`. If you cannot read it, do not propose the re-run.
 
 ## 4. Classify
 
@@ -137,7 +146,7 @@ If the gate is red for a reason that is not an environment artifact, stop and as
 
 <!-- /shared:gate-exit-status -->
 
-A red gate stops the flow before any payload: report the failure, naming environment artifacts separately.
+A red gate stops the flow before any payload: report the failure, naming environment artifacts separately. The one exception is a gate whose every failure matches the signature of a `base-red` check: continue, and name those failures in the payload next to the commit.
 
 Draft every reply in this shape, with `<sha>` left as a placeholder until the push:
 
@@ -184,9 +193,9 @@ reply-basis: <fold contents, one line, citations separated by `; `, or ->
 verdict: pending
 ```
 
-`C<n>` records use the same keys with `source: check:<name>` and `class:` one of `real`, `flaky`, `infra`, `unknown`, `pending`.
+`C<n>` records use the same keys with `source: check:<name>` and `class:` one of `real`, `base-red`, `flaky`, `infra`, `unknown`, `pending`, plus `run: <run-id> attempt <n>`.
 
-End with the chat report: a table `id | source | class | change | reply lead`, any over-length leads with their reason, the checks table, the gate result, and the line *"nothing has been committed, pushed or posted"*.
+End with the chat report: a table `id | source | class | change | reply lead`, any over-length leads with their reason, the checks table (naming the job where a deploy, publish or migration rules out a re-run), the gate result, and the line *"nothing has been committed, pushed or posted"*.
 
 ## 7. Show the exact payload and stop
 
@@ -195,7 +204,7 @@ Print, verbatim, in four groups:
 1. **Commit** — `git diff --stat` of the working tree and the message `Address review on #<N>: A<i>, A<j>, C<k>`, naming every `fix` item and `real` check.
 2. **Push** — `<remote> <headRefName>`. For a cross-repository pull request (`isCrossRepository: true`), `<remote>` is the one whose URL matches `headRepository`; if none matches, ask through the question tool and send nothing until answered.
 3. **Replies** — per item: the id, the target, and the full body assembled from `reply-lead` + `reply-basis` in the section 6 shape, `<details>` fold included, with `<sha>` shown as a placeholder filled after the push. The target is the `in_reply_to` id for a thread. For a review or an issue comment it is a top-level comment that opens with a link to the item's `url` and a `>` quote of the item's first non-empty line, then the lead, so the filter in section 2 sees the item as answered. Under the replies, one line per over-length lead with its reason.
-4. **Re-runs** — per `flaky` or `infra` check: run id and class.
+4. **Re-runs** — only when there is no commit: per `flaky` or `infra` check that passed the re-run rule in section 3, run id and class.
 
 `fix` contributes the change and its reply; `dispute`, `answer`, `clarify` and `defer` contribute replies only; `no-action` contributes nothing to the payload. Then list every `needs-user` and `clarify` item that is **not** in the payload, so what stays unanswered is visible.
 
@@ -215,7 +224,7 @@ Order is binding, because a reply that cites a SHA the remote does not have yet 
    ```
 
    A review or issue-comment target is a top-level comment instead: `gh api repos/{owner}/{repo}/issues/<N>/comments -f body='<text>'`.
-5. Re-runs: `gh run rerun <run-id> --failed`.
+5. Re-runs, only when the payload carried no commit, for the checks listed in group 4: `gh run rerun <run-id> --failed`.
 
 **Read the error before deciding what kind it is.** A transport failure (TLS, proxy reset, DNS, timeout, no HTTP status) means the request may or may not have arrived, and a blind retry is how one reply becomes two. Read back first (`gh api repos/{owner}/{repo}/pulls/<N>/comments`, or the issue comments for a top-level reply) and look for the body; if it landed, record it and do not resend, otherwise resend once and read back again. Never more than one retry. A rejection carries an HTTP status and a message: that reply is not sent, the others continue, and the report names it.
 
@@ -227,7 +236,7 @@ After each send that returned a URL (a re-run: exit 0), write that item's `verdi
 - `replied <url>`
 - `rerun <run-id>`
 - `no-reply`, for a `no-action` item, written when the report is printed
-- `not-sent — <why>`
+- `not-sent — <why>`; `not-sent — superseded by push` for a `flaky` or `infra` check in a round whose payload carries a commit
 
 A send with no returned URL is `not-sent — <error>`, never `replied`. Then append the round line to `rounds:`:
 
@@ -243,11 +252,11 @@ If anything was pushed or re-run, wait with `gh pr checks <N> --watch --interval
 
 Stop when:
 
-- every check is green and nothing is awaiting except `no-action` items;
+- every check is green or `base-red` and nothing is awaiting except `no-action` items;
 - 3 send rounds have run in this invocation: report what is left;
 - a check fails twice with the same failing step and the same first error line: report it as not progressing;
 - the user declines a round.
 
 ## 11. Final report
 
-Per round: what was committed, pushed, replied and re-run. Then what is left (`needs-user`, `clarify`, `defer`, `unknown` checks) with the handoff path, and why the loop stopped. End with one line: *"the reviewer's `/review-flow:pr-recheck <N>` reads these replies as the author's argument."*
+Per round: what was committed, pushed, replied and re-run. Then what is left (`needs-user`, `clarify`, `defer`, `base-red` checks, `unknown` checks) with the handoff path, and why the loop stopped. End with one line: *"the reviewer's `/review-flow:pr-recheck <N>` reads these replies as the author's argument."*
