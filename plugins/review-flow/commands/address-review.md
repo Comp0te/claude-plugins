@@ -224,12 +224,13 @@ End with the chat report: a table `id | source | class | change | reply lead`, a
 
 ## 7. Show the exact payload and stop
 
-Print, verbatim, in four groups:
+Print, verbatim, in five groups:
 
 1. **Commit** — `git diff --stat` of the working tree and the message `Address review on #<N>: A<i>, A<j>, C<k>`, naming every `fix` item and `real` check.
 2. **Push** — `<remote> <headRefName>`. For a cross-repository pull request (`isCrossRepository: true`), `<remote>` is the one whose URL matches `headRepository`; if none matches, ask through the question tool and send nothing until answered.
 3. **Replies** — per item: the id, the target, and the full body assembled from `reply-lead` + `reply-basis` in the section 6 shape, `<details>` fold included, with `<sha>` shown as a placeholder filled after the push. The target is the `in_reply_to` id for a thread. For a review or an issue comment it is a top-level comment that opens with a link to the item's `url` and a `>` quote of the item's first non-empty line, then the lead, so the filter in section 2 sees the item as answered. Under the replies, one line per over-length lead with its reason.
 4. **Re-runs** — only when there is no commit: per `flaky` or `infra` check that passed the re-run rule in section 3, run id and class.
+5. **Review requests** — each person whose latest review (`gh pr view <N> --json latestReviews`) is `CHANGES_REQUESTED`, when every item of theirs except `no-action` has a reply in this payload or an earlier round and none is `needs-user` or `clarify`. Never a bot. Name anyone left out, with the item that holds them back.
 
 `fix` contributes the change and its reply; `dispute`, `answer`, `clarify` and `defer` contribute replies only; `no-action` contributes nothing to the payload. Then list every `needs-user` and `clarify` item that is **not** in the payload, so what stays unanswered is visible.
 
@@ -250,6 +251,13 @@ Order is binding, because a reply that cites a SHA the remote does not have yet 
 
    A review or issue-comment target is a top-level comment instead: `gh api repos/{owner}/{repo}/issues/<N>/comments -f body='<text>'`.
 5. Re-runs, only when the payload carried no commit, for the checks listed in group 4: `gh run rerun <run-id> --failed`.
+6. Review requests, last, and only for a reviewer whose replies were all sent:
+
+   ```bash
+   gh api -X POST repos/{owner}/{repo}/pulls/<N>/requested_reviewers -f 'reviewers[]=<login>'
+   ```
+
+   It is sent once the response lists the login under `requested_reviewers`. A failure leaves the replies standing and is reported.
 
 **Read the error before deciding what kind it is.** A transport failure (TLS, proxy reset, DNS, timeout, no HTTP status) means the request may or may not have arrived, and a blind retry is how one reply becomes two. Read back first (`gh api repos/{owner}/{repo}/pulls/<N>/comments`, or the issue comments for a top-level reply) and look for the body; if it landed, record it and do not resend, otherwise resend once and read back again. Never more than one retry. A rejection carries an HTTP status and a message: that reply is not sent, the others continue, and the report names it.
 
@@ -266,8 +274,10 @@ After each send that returned a URL (a re-run: exit 0), write that item's `verdi
 A send with no returned URL is `not-sent — <error>`, never `replied`. Then append the round line to `rounds:`:
 
 ```markdown
-  - round <k> @ <sha> — sent YYYY-MM-DD — commit <sha>, replies <n>, reruns <m>
+  - round <k> @ <sha> — sent YYYY-MM-DD — commit <sha>, replies <n>, reruns <m>, re-requests <r>
 ```
+
+A review request that was skipped or failed is recorded on its own line under the round line: `re-request <login>: not-sent — <why or error>`.
 
 On the next invocation or round, skip an item only when a record has the same `source` **and** the same `url` with verdict `replied` or `no-reply`. A thread's `url` is its last comment's, so a reviewer who writes again in an answered thread produces a new item, never a skipped one.
 
