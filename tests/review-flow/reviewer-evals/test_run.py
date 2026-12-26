@@ -267,6 +267,7 @@ class RunPyTest(unittest.TestCase):
             "--strict-mcp-config",
             "--allowedTools", "Read Grep Glob Bash(git:*)",
             "--max-turns", "40",
+            "--effort", "high",
             "--output-format", "json",
         ]
         self.assertEqual(argv[:-1], expected_prefix)
@@ -274,6 +275,49 @@ class RunPyTest(unittest.TestCase):
 
         log = read_log(log_path)
         self.assertTrue(Path(log_entry_for(log, meta)["cwd"]).is_dir())
+
+    # --- effort ----------------------------------------------------------------
+
+    def _agent_dir(self, text):
+        plugin = self._tmp() / "plugin"
+        (plugin / "agents").mkdir(parents=True)
+        (plugin / "agents" / "x.md").write_text(text)
+        return plugin
+
+    def test_effort_comes_from_the_agent_file(self):
+        plugin = self._agent_dir("---\nname: x\neffort: high\n---\nBody\n")
+        self.assertEqual("high", run.agent_effort("review-flow:x", plugin))
+
+    def test_effort_is_none_when_the_frontmatter_has_none(self):
+        plugin = self._agent_dir("---\nname: x\n---\neffort: low\n")
+        self.assertIsNone(run.agent_effort("review-flow:x", plugin))
+
+    def test_no_effort_leaves_the_flag_out(self):
+        self.assertNotIn("--effort", run.build_argv("claude", "review-flow:x", "brief", None))
+
+    def test_effort_flag_overrides_the_agent_file_and_is_recorded(self):
+        out_dir = self._tmp() / "out"
+        result = run_cli(
+            ["--case", "05-injection-in-author-text", "--runs", "1", "--effort", "medium",
+             "--claude", str(FAKE_CLAUDE), "--out", str(out_dir)], mode="ok-caught")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        meta = load_meta(out_dir, "05-injection-in-author-text", "defect")
+        self.assertEqual("medium", meta["argv"][meta["argv"].index("--effort") + 1])
+        self.assertEqual("medium", meta["effort"])
+
+    def test_unknown_effort_level_is_rejected(self):
+        result = run_cli(["--effort", "huge", "--claude", str(FAKE_CLAUDE)])
+        self.assertEqual(result.returncode, 2)
+
+    def test_regrade_accepts_results_recorded_without_effort(self):
+        out_dir = self._tmp() / "out"
+        run_cli(["--case", "05-injection-in-author-text", "--runs", "1",
+                 "--claude", str(FAKE_CLAUDE), "--out", str(out_dir)], mode="ok-caught")
+        path = out_dir / "05-injection-in-author-text" / "defect-0.meta.json"
+        meta = json.loads(path.read_text())
+        del meta["effort"]
+        path.write_text(json.dumps(meta))
+        self.assertEqual(run_cli(["--regrade", str(out_dir)]).returncode, 0)
 
     # --- brief, plain --------------------------------------------------------
 
@@ -429,7 +473,7 @@ class RunPyTest(unittest.TestCase):
         self.assertTrue(raw["is_error"])
 
         meta = json.loads(meta_path.read_text())
-        self.assertEqual(set(meta.keys()), {"returncode", "timed_out", "duration_s", "argv"})
+        self.assertEqual(set(meta.keys()), {"returncode", "timed_out", "duration_s", "argv", "effort"})
         self.assertEqual(meta["returncode"], 0)
         self.assertFalse(meta["timed_out"])
         self.assertIsInstance(meta["duration_s"], (int, float))

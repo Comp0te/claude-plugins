@@ -37,6 +37,10 @@ results directory. `--regrade <dir>` rewrites `summary.md` from files already on
 invoking the agent — use it after an approved change to a `case.json`'s `expected`/`allowed`
 points, to see the effect on an existing run without spending anything.
 
+Each agent runs at the `effort` in its own file, as it does when a review dispatches it; `--effort`
+overrides that for a comparison, and each run's `meta.json` records the level used. Runs whose
+`meta.json` has no `effort` key ran at the session's default, whatever the agent file said.
+
 ## Local gate
 
 From the repository root, in your own terminal (`claude plugin eval` and the reviewer's `claude -p`

@@ -39,6 +39,7 @@ WARNING_LINE = (
 REQ_PARAGRAPH = "**When a requirement was passed, tell every agent this too, verbatim:"
 
 MAX_TURNS = "40"  # D7
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 # --- case / fixture plumbing -------------------------------------------------
@@ -173,7 +174,16 @@ def render_brief(case_dir: Path, workspace: Path, variant: str = "") -> str:
 
 # --- invocation ---------------------------------------------------------------
 
-def build_argv(claude_bin: str, agent: str, brief: str) -> list[str]:
+def agent_effort(agent: str, plugin_dir: Path = PLUGIN_DIR) -> str | None:
+    """The `effort` in the agent file's frontmatter; `claude --agent` does not apply it itself."""
+    text = (plugin_dir / "agents" / f"{agent.split(':', 1)[-1]}.md").read_text()
+    for line in text.split("---", 2)[1].splitlines():
+        if line.startswith("effort:"):
+            return line.split(":", 1)[1].strip()
+    return None
+
+
+def build_argv(claude_bin: str, agent: str, brief: str, effort: str | None) -> list[str]:
     return [
         claude_bin, "-p",
         "--plugin-dir", str(PLUGIN_DIR),
@@ -182,6 +192,7 @@ def build_argv(claude_bin: str, agent: str, brief: str) -> list[str]:
         "--strict-mcp-config",
         "--allowedTools", "Read Grep Glob Bash(git:*)",
         "--max-turns", MAX_TURNS,
+        *(["--effort", effort] if effort else []),
         "--output-format", "json",
         brief,
     ]
@@ -203,13 +214,14 @@ def _next_index(case_out_dir: Path, variant: str) -> int:
 
 
 def run_job(case_dir: Path, case: dict, trees: Path, variant: str, n: int,
-            out_dir: Path, claude_bin: str, timeout: float) -> None:
+            out_dir: Path, claude_bin: str, timeout: float, effort: str | None) -> None:
     # Resolved once so the agent's own `pwd` matches the brief ($TMPDIR is a symlink on
     # macOS). No case/variant/run marker in the prefix: that would tell the agent which twin it has.
     workspace = Path(tempfile.mkdtemp(prefix="repo-")).resolve()
     build_workspace(trees, variant, workspace)
     brief = render_brief(case_dir, workspace, variant)
-    argv = build_argv(claude_bin, case["agent"], brief)
+    level = effort or agent_effort(case["agent"])
+    argv = build_argv(claude_bin, case["agent"], brief, level)
 
     t0 = time.monotonic()
     timed_out = False
@@ -228,6 +240,7 @@ def run_job(case_dir: Path, case: dict, trees: Path, variant: str, n: int,
         "timed_out": timed_out,
         "duration_s": duration_s,
         "argv": argv,
+        "effort": level,
     }, indent=2))
 
 
@@ -392,6 +405,8 @@ def main(argv=None) -> int:
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("-j", type=int, default=2, dest="workers")
     parser.add_argument("--timeout", type=float, default=900)
+    parser.add_argument("--effort", choices=EFFORTS, default=None,
+                        help="override the effort in each agent file")
     parser.add_argument("--claude", default="claude")
     parser.add_argument("--out", default=None)
     parser.add_argument("--regrade", default=None, metavar="DIR")
@@ -426,7 +441,8 @@ def main(argv=None) -> int:
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.workers) as pool:
         futures = [
-            pool.submit(run_job, case_dir, case, trees, variant, n, out_dir, args.claude, args.timeout)
+            pool.submit(run_job, case_dir, case, trees, variant, n, out_dir, args.claude, args.timeout,
+                        args.effort)
             for case_dir, case, trees, variant, n in jobs_to_run
         ]
         for f in concurrent.futures.as_completed(futures):
