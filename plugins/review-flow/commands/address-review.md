@@ -1,5 +1,5 @@
 ---
-description: Author-side pass over your own pull request. Collects review comments and failing checks still waiting on you, verifies each claim against the code, fixes the justified ones locally, drafts evidence-backed replies for the rest, and sends nothing — no commit, push, reply or re-run — until you approve the exact payload.
+description: Author-side pass over your own pull request. Collects review comments and failing checks still waiting on you, resolves conflicts with the base, tells base failures from the PR's own, verifies each claim against the code, fixes the justified ones locally, drafts evidence-backed replies for the rest, can re-request review, and sends nothing — no commit, push, reply, re-run or review request — until you approve the exact payload.
 argument-hint: <pr-number>
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
@@ -195,7 +195,7 @@ refuting lines, a reproduction the reviewer can run>
 - A lead that cannot fit two sentences stays as written and is flagged in the report with the reason.
 - Name what the reviewer can run, never the tooling that ran it.
 
-Write `.claude/reviews/pr-<N>-address.md`, every key at column 0, one per line. Add `.claude/reviews/` to `.git/info/exclude` if `git check-ignore -q .claude/reviews/` fails.
+Write `.claude/reviews/pr-<N>-address.md`, every key at column 0, one per line, keeping any `rounds:` lines already recorded, a base merge from section 1 included. Add `.claude/reviews/` to `.git/info/exclude` if `git check-ignore -q .claude/reviews/` fails.
 
 ```markdown
 PR number: <N>
@@ -220,7 +220,7 @@ verdict: pending
 
 `C<n>` records use the same keys with `source: check:<name>` and `class:` one of `real`, `base-red`, `flaky`, `infra`, `unknown`, `pending`, plus `run: <run-id> attempt <n>`.
 
-End with the chat report: a table `id | source | class | change | reply lead`, any over-length leads with their reason, the checks table (naming the job where a deploy, publish or migration rules out a re-run), the gate result, and the line *"nothing has been committed, pushed or posted"*.
+End with the chat report: a table `id | source | class | change | reply lead`, any over-length leads with their reason, the checks table (naming the job where a deploy, publish or migration rules out a re-run), the gate result, and the line *"nothing from this round has been committed, pushed or posted"*.
 
 ## 7. Show the exact payload and stop
 
@@ -259,13 +259,13 @@ Order is binding, because a reply that cites a SHA the remote does not have yet 
 
    It is sent once the response lists the login under `requested_reviewers`. A failure leaves the replies standing and is reported.
 
-**Read the error before deciding what kind it is.** A transport failure (TLS, proxy reset, DNS, timeout, no HTTP status) means the request may or may not have arrived, and a blind retry is how one reply becomes two. Read back first (`gh api repos/{owner}/{repo}/pulls/<N>/comments`, or the issue comments for a top-level reply) and look for the body; if it landed, record it and do not resend, otherwise resend once and read back again. Never more than one retry. A rejection carries an HTTP status and a message: that reply is not sent, the others continue, and the report names it.
+**Read the error before deciding what kind it is.** A transport failure (TLS, proxy reset, DNS, timeout, no HTTP status) means the request may or may not have arrived, and a blind retry is how one reply becomes two. Read back first (`gh api repos/{owner}/{repo}/pulls/<N>/comments`, or the issue comments for a top-level reply) and look for the body; if it landed, record it and do not resend, otherwise resend once and read back again. A review request is read back the same way, with `gh api repos/{owner}/{repo}/pulls/<N>/requested_reviewers`, looking for the login. Never more than one retry. A rejection carries an HTTP status and a message: that reply is not sent, the others continue, and the report names it.
 
 ## 9. Record
 
 After each send that returned a URL (a re-run: exit 0), write that item's `verdict:` immediately, before the next send:
 
-- `committed` for a `fix` item, with the commit SHA
+- `committed` for a `fix` item or a `real` check, with the commit SHA
 - `replied <url>`
 - `rerun <run-id>`
 - `no-reply`, for a `no-action` item, written when the report is printed
@@ -294,4 +294,4 @@ Stop when:
 
 ## 11. Final report
 
-Per round: what was committed, pushed, replied and re-run. Then what is left (`needs-user`, `clarify`, `defer`, `base-red` checks, `unknown` checks) with the handoff path, and why the loop stopped. End with one line: *"the reviewer's `/review-flow:pr-recheck <N>` reads these replies as the author's argument."*
+Per round: what was committed, pushed, replied, re-run and re-requested, and any review request not sent. Then what is left (`needs-user`, `clarify`, `defer`, `base-red`, `unknown` and `pending` checks) with the handoff path, and why the loop stopped. End with one line: *"the reviewer's `/review-flow:pr-recheck <N>` reads these replies as the author's argument."*

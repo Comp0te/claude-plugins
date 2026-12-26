@@ -14,7 +14,7 @@ pushes. Nothing is posted, committed or pushed without explicit approval of the 
 | `/review-flow:pr-review <pr-number\|pr-url>` | Read-only review of a GitHub PR. Never posts anything. |
 | `/review-flow:pr-publish <pr-number>` | Publishes a subset of a `pr-review`'s findings as inline PR comments. Re-verifies every finding against the PR's source, unless an earlier gate already confirmed it or its claim is exactly what a check printed, shows the exact payload, and posts only after approval. |
 | `/review-flow:pr-recheck <pr-number>` | After the PR's author pushes in response to published comments: judges which findings the new commits closed, reviews the incremental diff, and updates the handoff. Separates the author's work from a base branch that moved underneath a stacked PR. Never posts anything. |
-| `/review-flow:address-review <pr-number>` | Author side: collects review comments and failing checks still waiting on you, verifies each against the code, fixes the justified ones locally and drafts replies for the rest. Commits, pushes and replies only after you approve the exact payload. |
+| `/review-flow:address-review <pr-number>` | Author side: collects review comments and failing checks still waiting on you, resolves conflicts with the base, tells base failures from the PR's own, verifies each comment against the code, fixes the justified ones locally and drafts replies for the rest. Can re-request review. Commits, pushes, replies, re-runs and re-requests only after you approve the exact payload. |
 
 The usual order on a PR is `pr-review` → `pr-publish` → `pr-recheck`. The author's side is
 `address-review`, whose replies `pr-recheck` reads. What the review left
