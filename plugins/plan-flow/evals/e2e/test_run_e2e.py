@@ -5,7 +5,7 @@ from run_e2e import (
     HarnessError, NoTestFiles, require_existing, workspaces_from_result,
     find_plan, parse_tap, tap_result_or_raise, run_node_tap, copy_workspace,
     run_phase1, run_phase2, score_tests, compute_report, render_summary, write_report,
-    run_case, main,
+    PLUGIN_DIR, run_case, main,
 )
 
 
@@ -256,6 +256,18 @@ class RunPhase1(unittest.TestCase):
 
 
 class RunPhase2(unittest.TestCase):
+    def test_prompt_answers_what_the_command_asks_before_dispatching(self):
+        payload = json.dumps({"subtype": "success", "result": "done", "total_cost_usd": 1, "num_turns": 2})
+        done = subprocess.CompletedProcess([], 0, stdout=payload, stderr="")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("run_e2e.subprocess.run", return_value=done) as ran:
+            run_phase2(pathlib.Path("/tmp/ws"), "docs/plans/x.md", pathlib.Path("/plugin"),
+                       10, pathlib.Path(tmp) / "raw.json")
+        prompt = ran.call_args.args[0][-1]
+        self.assertTrue(prompt.startswith("/plan-flow:execute-plan docs/plans/x.md\n"))
+        self.assertIn("every Decision points row", prompt)
+        self.assertIn("current branch", prompt)
+
     def test_timeout_yields_timeout_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw_path = pathlib.Path(tmp) / "phase2-response.json"
@@ -543,6 +555,8 @@ class Phase1JsonRerunIntegration(unittest.TestCase):
             shutil.rmtree(root)
 
         run = report["runs"][0]
+        self.assertNotIn(pathlib.Path(out_dir).resolve(), pathlib.Path(run["workspace"]).resolve().parents)
+        self.assertNotIn(PLUGIN_DIR, pathlib.Path(run["workspace"]).resolve().parents)
         self.assertEqual(15, run["acceptance"]["total"])
         self.assertEqual(7, run["acceptance"]["failed"])
         self.assertEqual(8 / 15, run["score"])

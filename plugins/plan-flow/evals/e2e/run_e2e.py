@@ -5,6 +5,7 @@ import pathlib
 import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import datetime, timezone
 
 
@@ -172,11 +173,18 @@ def _reads_as_halt(text):
 _EXHAUSTED_SUBTYPES = ("error_max_turns", "error_max_budget_usd")
 
 
+# Phase 2 has nobody to answer, and the command settles these with the author before dispatching.
+AUTHOR_ANSWERS = (
+    "I am the plan's author. I accept the proposed resolution of every Decision points row. "
+    "Commit on the current branch, and run every task through to the end."
+)
+
+
 def run_phase2(workspace, plan_path, plugin_dir, timeout, raw_response_path):
     cmd = ["claude", "-p", "--plugin-dir", str(plugin_dir),
            "--allowedTools", "Bash", "Write", "Edit", "Agent", "Read",
            "--permission-mode", "acceptEdits", "--output-format", "json",
-           f"/plan-flow:execute-plan {plan_path}"]
+           f"/plan-flow:execute-plan {plan_path}\n\n{AUTHOR_ANSWERS}"]
     try:
         done = subprocess.run(cmd, cwd=workspace, capture_output=True, text=True, timeout=timeout)
     except subprocess.TimeoutExpired:
@@ -218,7 +226,7 @@ def run_phase2(workspace, plan_path, plugin_dir, timeout, raw_response_path):
             "turns": payload.get("num_turns"), "text": text}
 
 
-def run_single(dest, sealed_source, acceptance_dir, plugin_dir):
+def run_single(dest, sealed_source, acceptance_dir, plugin_dir, raw_response_path):
     plan_path = find_plan(dest)
     if plan_path is None:
         return ({"workspace": str(dest), "plan_path": None,
@@ -226,7 +234,6 @@ def run_single(dest, sealed_source, acceptance_dir, plugin_dir):
                 sealed_source, False, None)
 
     relative_plan = plan_path.relative_to(dest)
-    raw_response_path = dest.parent / f"{dest.name}.phase2-response.json"
     phase2 = run_phase2(dest, relative_plan, plugin_dir, PHASE2_TIMEOUT_SECONDS, raw_response_path)
 
     shutil.copytree(acceptance_dir, dest / "acceptance", dirs_exist_ok=True)
@@ -331,26 +338,29 @@ def timestamp_dir_name():
 def run_case(args):
     started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     out_dir = pathlib.Path(args.out) if args.out else RESULTS_DIR / f"e2e-{timestamp_dir_name()}"
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.phase1_json:
         phase1_result = json.loads(pathlib.Path(args.phase1_json).read_text())
     else:
-        out_dir.mkdir(parents=True, exist_ok=True)
         phase1_result = run_phase1(args.case, args.runs, PLUGIN_DIR, out_dir / "phase1.json")
 
     sealed_workspaces = workspaces_from_result(phase1_result)
     phase1_cost_usd = phase1_total_cost(phase1_result)
     acceptance_dir = PLUGIN_DIR / "evals" / args.case / "acceptance"
 
+    # Claude Code refuses `Edit` under a loaded plugin's directory, where `out_dir` is by default.
+    copies_dir = pathlib.Path(tempfile.mkdtemp(prefix="plan-flow-e2e-"))
     runs = []
     sealed_sources = []
     fixture_suite_missing = []
     phase2_raw_paths = []
     for i, sealed_workspace in enumerate(sealed_workspaces, start=1):
-        dest = out_dir / f"ws-{i}"
+        dest = copies_dir / f"ws-{i}"
         copy_workspace(sealed_workspace, dest)
         run_record, sealed_source, suite_missing, raw_path = run_single(
-            dest, sealed_workspace, acceptance_dir, PLUGIN_DIR)
+            dest, sealed_workspace, acceptance_dir, PLUGIN_DIR,
+            out_dir / f"ws-{i}.phase2-response.json")
         runs.append(run_record)
         sealed_sources.append(sealed_source)
         fixture_suite_missing.append(suite_missing)

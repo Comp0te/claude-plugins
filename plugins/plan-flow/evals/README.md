@@ -203,7 +203,9 @@ work no single eval case does. Three phases, through disk, no shared process:
    workspace the runner is told to keep rather than discard.
 2. **Phase 2** locates that kept workspace — an undocumented temp-directory layout, decoded in one
    function so a CLI upgrade only breaks it in one place — copies it, and runs `claude -p
-   /plan-flow:execute-plan <plan>` directly and non-interactively, cwd'd into the copy. It is not
+   /plan-flow:execute-plan <plan>` directly and non-interactively, cwd'd into the copy. The prompt also
+   carries the author's answers — every proposed decision accepted, commit on the current branch —
+   because the command stops to ask for them before it dispatches anything. It is not
    a second eval case: wrapping one temp-directory layout this orchestrator doesn't own is enough
    coupling to undocumented behavior without adding a second.
 3. **Phase 3** copies the case's hidden `acceptance/*.test.js` into that same tree — never earlier,
@@ -218,7 +220,9 @@ acceptance test is green. Fixture tests under `test/*.test.js` run too but never
 number — a red fixture next to a green acceptance suite is logged as a regression note, not a
 point off the score.
 
-Workspaces are never deleted. Both the tree phase 1 kept and phase 3's copy of it are printed —
+Workspaces are never deleted by the runner. The copies live in the system temp directory, because
+Claude Code refuses edits inside a loaded plugin's own directory. Both the tree phase 1 kept and
+phase 3's copy of it are printed —
 per run in `summary.md`, and as `workspace` in `e2e-result.json` — so a case that scores red gets
 inspected at the path the report names, not rerun blind.
 
@@ -638,6 +642,11 @@ safer one — after completing three cases; the remainder finished at `-j 1`. Ru
 serially, and validate whatever comes back.
 
 ## End-to-end tier baseline
+
+Re-measured 2026-12-26 with cases on Sonnet 5.6 and the executing session on Opus 5.6: 15/15 on
+both runs, $0.59 for phase 1 and $2.11 for phase 2. That is one replay of two plans, so the caveats
+below still apply. Without the author's answers the same two plans scored 0.200, because the
+command stopped to ask for them.
 
 Measured 2026-09-15. Phase 1 ran once, for two runs; phases 2 and 3 were then replayed over
 its recorded result with `--phase1-json`, so the plans below were written once and executed
