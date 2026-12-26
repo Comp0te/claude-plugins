@@ -22,6 +22,23 @@ class IsTestFile(unittest.TestCase):
         for p in ("/r/src/latest.ts", "/r/src/contest.py", "/r/src/testing-utils.ts"):
             self.assertFalse(tl.is_test_file(p), p)
 
+    def test_native_flutter_and_server_layouts(self):
+        for p in ("/r/integration_test/app_test.dart", "/r/lib/src/foo_test.dart",
+                  "/r/MyAppTests/LoginTests.swift", "/r/MyAppUITests/LoginUITests.swift",
+                  "/r/Tests/CoreTests/ParserTests.swift",
+                  "/r/app/src/androidTest/java/com/x/FooTest.kt",
+                  "/r/shared/src/commonTest/kotlin/FooTest.kt",
+                  "/r/app/src/test/java/com/x/FooTest.kt",
+                  "/r/spec/models/user_spec.rb", "/r/Api.Tests/UserTests.cs",
+                  "/r/e2e-tests/login.ts"):
+            self.assertTrue(tl.is_test_file(p), p)
+
+    def test_lookalike_source_paths(self):
+        for p in ("/r/src/latest/a.ts", "/r/src/contest/a.py", "/r/spec/openapi.yaml",
+                  "/r/app/src/main/java/com/x/ABTest.kt", "/r/Sources/App/HitTest.swift",
+                  "/r/lib/protest.dart"):
+            self.assertFalse(tl.is_test_file(p), p)
+
     def test_env_override_replaces_default(self):
         with mock.patch.dict(os.environ, {"PLAN_FLOW_TEST_LOCK_FILES": r"\.check\.ts$"}):
             self.assertTrue(tl.is_test_file("/r/a.check.ts"))
@@ -41,6 +58,25 @@ class IsRedTestRun(unittest.TestCase):
                     "python3 -m pytest -x", "python3 -m unittest discover -s hooks",
                     "cd app && npx vitest run"):
             self.assertTrue(self.red(cmd), cmd)
+
+    def test_native_flutter_and_server_runners(self):
+        for cmd in ("flutter test", "flutter test integration_test", "flutter drive --target=x",
+                    "dart test", "dart run test", "./gradlew test",
+                    "./gradlew :app:testDebugUnitTest", "./gradlew connectedAndroidTest",
+                    "gradle allTests", "mvn test", "./mvnw -q clean verify", "make test",
+                    "make -C api test-unit", "just test", "mix test", "bin/rails test",
+                    "bundle exec rake test:system", "python manage.py test users",
+                    "php artisan test", "deno test", "tox -e py312", "fastlane scan",
+                    "bundle exec fastlane test"):
+            self.assertTrue(self.red(cmd), cmd)
+
+    def test_builds_in_those_stacks_are_not_test_runs(self):
+        for cmd in ("flutter build apk", "flutter analyze", "./gradlew assembleDebug",
+                    "./gradlew assembleAndroidTest", "./gradlew :test-utils:build",
+                    "./gradlew :testing:lint", "mvn -DskipTests package",
+                    "mvn -Dtest=FooTest package", "make build", "make latest",
+                    "make build-test-image", "fastlane beta", "bin/rails db:migrate"):
+            self.assertFalse(self.red(cmd, "Exit code 1"), cmd)
 
     def test_non_test_failures(self):
         for cmd in ("npx tsc --noEmit", "npm run lint", 'git commit -m "fix jest config"'):

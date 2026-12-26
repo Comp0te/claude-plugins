@@ -12,6 +12,7 @@ SLASH = {".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".go", ".rs", ".java", ".
 # Machine-read directives: a run of them is not a paragraph.
 PRAGMA = re.compile(r"(eslint|prettier|biome|oxlint|deno-lint|@ts-|ts-ignore|noqa|pylint|mypy|"
                     r"type:|istanbul|c8 |v8 |region|coding[:=]|@flow|@jsx|codegen|!|shellcheck)")
+GO_DECL = re.compile(r"(func|type|var|const|package)\b")
 
 
 def marker(ext):
@@ -30,7 +31,7 @@ def written(tool, inp):
 
 
 def prose(line, mark):
-    body = line.strip()[len(mark):].strip()
+    body = line.strip()[len(mark):].lstrip("/").strip()
     return bool(body) and not PRAGMA.match(body)
 
 
@@ -41,6 +42,14 @@ def block_prose(line, opening=False, closing=False):
     if opening:
         body = body.lstrip("/")
     return bool(body.lstrip("*").strip())
+
+
+def line_docstring(ext, opening, following):
+    """A run of line comments documents a symbol when it opens with `///`, or in Go when it
+    sits unindented on a top-level declaration."""
+    if opening.lstrip().startswith("///"):
+        return True
+    return ext == ".go" and not opening[:1].isspace() and bool(GO_DECL.match(following))
 
 
 def runs(text, ext):
@@ -61,11 +70,12 @@ def runs(text, ext):
                     n += 1 if block_prose(lines[i], closing=True) else 0
             out.append((budget, n, first))
         elif mark and stripped.startswith(mark):
-            first, n = stripped, 0
+            opening, n = lines[i], 0
             while i < len(lines) and lines[i].strip().startswith(mark):
                 n += 1 if prose(lines[i], mark) else 0
                 i += 1
-            out.append((INLINE, n, first))
+            doc = line_docstring(ext, opening, lines[i] if i < len(lines) else "")
+            out.append((DOC if doc else INLINE, n, stripped))
             continue
         i += 1
     return out

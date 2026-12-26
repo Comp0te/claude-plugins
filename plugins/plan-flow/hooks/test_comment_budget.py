@@ -115,6 +115,45 @@ class DocstringCeiling(unittest.TestCase):
         self.assertIsNone(write("a.js", "/**\n * one\n *\n * two\n *\n * three\n */\n"))
 
 
+class LineDocstrings(unittest.TestCase):
+    def test_triple_slash_run_takes_the_docstring_ceiling(self):
+        body = "/// one\n/// two\n/// three\n/// four\nfunc user() {}\n"
+        for path in ("a.swift", "a.dart", "a.rs", "a.cs"):
+            self.assertIsNone(write(path, body), path)
+
+    def test_indented_triple_slash_run_is_a_docstring_too(self):
+        body = "class A {\n  /// one\n  /// two\n  /// three\n  /// four\n  void f() {}\n}\n"
+        self.assertIsNone(write("a.dart", body))
+
+    def test_triple_slash_run_over_four_is_reported(self):
+        report = write("a.dart", "/// one\n/// two\n/// three\n/// four\n/// five\nvoid f() {}\n")
+        self.assertIn("5 prose lines against a budget of 4", report[1])
+
+    def test_bare_triple_slash_lines_are_not_prose(self):
+        self.assertIsNone(write("a.swift", "/// one\n///\n/// two\n///\n/// three\n/// four\n"))
+
+    def test_go_comment_on_a_top_level_declaration_is_a_docstring(self):
+        for decl in ("func User() {}", "type User struct{}", "var Limit = 3", "const Limit = 3",
+                     "package user"):
+            self.assertIsNone(write("a.go", "// one\n// two\n// three\n// four\n" + decl + "\n"), decl)
+
+    def test_go_docstring_over_four_is_reported(self):
+        report = write("a.go", "// one\n// two\n// three\n// four\n// five\nfunc User() {}\n")
+        self.assertIn("5 prose lines against a budget of 4", report[1])
+
+    def test_go_comment_inside_a_body_keeps_the_inline_ceiling(self):
+        report = write("a.go", "func User() {\n\t// one\n\t// two\n\t// three\n\tvar x = 1\n}\n")
+        self.assertIn("3 prose lines against a budget of 2", report[1])
+
+    def test_go_comment_above_a_statement_keeps_the_inline_ceiling(self):
+        report = write("a.go", "// one\n// two\n// three\nx := 1\n")
+        self.assertIn("3 prose lines against a budget of 2", report[1])
+
+    def test_other_languages_do_not_get_the_go_rule(self):
+        report = write("a.ts", "// one\n// two\n// three\nconst x = 1\n")
+        self.assertIn("3 prose lines against a budget of 2", report[1])
+
+
 class Pragmas(unittest.TestCase):
     def test_directive_lines_are_not_prose(self):
         body = ("// eslint-disable-next-line no-console\n// @ts-expect-error\n"

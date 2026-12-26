@@ -3,10 +3,17 @@
 changes its existing lines asks the user first. Set PLAN_FLOW_TEST_LOCK=off to disable it."""
 import difflib, fcntl, json, os, re, stat, sys, tempfile
 
-DEFAULT_FILES = (r"(^|/)(__tests__|tests?)/|\.(test|spec)\.[^/]+$"
-                 r"|(^|/)test_[^/]+\.py$|_test\.(py|go)$")
-DEFAULT_RUNNERS = (r"\b(jest|vitest|mocha|ava|pytest|unittest|rspec|phpunit"
-                   r"|(go|cargo|swift|dotnet) test|xcodebuild\b.*\btest"
+DEFAULT_FILES = (r"(^|/)(__tests__|tests?|[^/]*[-_]tests?|[^/]*Tests|src/[a-z][A-Za-z]*Test)/"
+                 r"|\.(test|spec)\.[^/]+$|(^|/)test_[^/]+\.py$|_test\.(py|go|dart)$|_spec\.rb$")
+# A task or goal named after tests, as a word of its own: not `-Dtest=`, `:test-utils:`, `latest`.
+_GOAL = r"\b[^|;&]*?(?<![\w.=-])"
+DEFAULT_RUNNERS = (r"\b(jest|vitest|mocha|ava|pytest|unittest|rspec|phpunit|tox"
+                   r"|(go|cargo|swift|dotnet|flutter|dart( run)?|mix|deno|artisan) test"
+                   r"|flutter drive|(rails|rake) test(:\S+)?|manage\.py test|fastlane (scan|test)"
+                   r"|xcodebuild\b.*\btest"
+                   r"|gradlew?" + _GOAL + r"(?!assemble|compile)(test\w*|\w*Tests?)(?![-\w:])"
+                   r"|mvnw?" + _GOAL + r"(test|verify|integration-test)(?![-\w:=])"
+                   r"|(make|just)" + _GOAL + r"tests?"
                    r"|(npm|pnpm|yarn|bun)( run)? test(:\S+)?)\b")
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
 EXIT = re.compile(r"Exit code (\d+)")
