@@ -4,7 +4,7 @@ argument-hint: <pr-number>
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
-Work through the review of your own pull request `$ARGUMENTS`. You MAY edit tracked files in the local checkout, to fix what a comment or a failing check justifies. The only other files you may write are `.claude/reviews/pr-<N>-address.md` in the main repository root and scratch directories outside the repository. Everything that leaves the machine — a commit, a push, a reply, a thread resolution, a check re-run — waits for the approval in section 7 and is not done by anything before it. The deliverables are local fixes, the handoff file and one report in chat.
+Work through the review of your own pull request `$ARGUMENTS`. You MAY edit tracked files in the local checkout, to fix what a comment or a failing check justifies. The only other files you may write are `.claude/reviews/pr-<N>-address.md` in the main repository root and scratch directories outside the repository. Everything that leaves the machine — a commit, a push, a reply, a check re-run, a review request — waits for an approval of the exact payload, in section 7 or, for a base merge, in section 1, and is not done by anything before it. It never resolves a review thread; that is the reviewer's call. The deliverables are local fixes, the handoff file and one report in chat.
 
 **Bind the PR number once as `<N>` and use `<N>` everywhere below.** Never re-expand the raw argument text into a later command line: the argument routinely carries a long instruction block alongside the number, and re-expanding it at each mention copies that whole block into context several times over, for nothing.
 
@@ -31,9 +31,32 @@ other one, and the flow looks identical either way.
 ## 1. Preconditions
 
 - `$ARGUMENTS` empty: ask for a PR number and stop.
-- `gh pr view <N> --json number,author,headRefName,headRefOid,baseRefName,headRepository,headRepositoryOwner,isCrossRepository,state`. A closed or merged pull request stops here.
+- `gh pr view <N> --json number,author,headRefName,headRefOid,baseRefName,headRepository,headRepositoryOwner,isCrossRepository,state,url,mergeable`. A closed or merged pull request stops here.
 - `gh api user -q .login` is `<viewer>`. If it differs from the PR's `author.login`, ask through the question tool whether to proceed; anything but a clear yes stops.
 - `git fetch origin <headRefName>`, then compare the current branch, `HEAD`, `origin/<headRefName>` and `git status --porcelain`. On any mismatch (wrong branch, behind, ahead, diverged, dirty tree) name the state and ask what to do. Never stash, pull, reset or check out on your own; anything but an explicit instruction stops.
+
+### Conflicts with the base
+
+Runs after the checks above, on a clean tree at the PR head. Read `mergeable`; while it is `UNKNOWN`, read it again up to three times, five seconds apart. `MERGEABLE` goes straight to section 2: being behind the base is not a reason to merge it.
+
+Otherwise find the remote whose URL is the repository in the PR's `url` (none: use that repository's URL), then look without touching the tree:
+
+```bash
+git fetch <base-remote> <baseRefName> && git rev-parse FETCH_HEAD   # <base-sha>
+git merge-tree --write-tree --name-only --no-messages HEAD <base-sha>
+```
+
+Exit 0 is no conflict: go to section 2, and report it if GitHub said `CONFLICTING`. Exit 1 lists the conflicted files after the first line. Any other exit is an error to report, not a conflict.
+
+1. **Ask before merging** when a conflicted file is in an Ask First area of section 4, or when `<baseRefName>` is not the repository's default branch: a stacked branch is usually rebased, which this command does not do. Anything but a clear yes goes to section 2 with the conflict reported.
+2. `git merge --no-commit --no-ff <base-sha>`.
+3. Resolve each hunk so that both sides' intent survives; read `git log --merge -p -- <file>` for what each side was doing. Regenerate generated files with the project's own command. Where both cannot be kept with confidence, show the two sides and ask.
+4. Save `git diff AUTO_MERGE -- <conflicted files>`: it shows each conflict as git left it and what the resolution kept or dropped, where a plain `git diff` omits a hunk resolved by taking one side. Then `git add` those files. `git diff --name-only --diff-filter=U` must be empty and `git diff --cached --check` must report no conflict markers.
+5. Run the project's full gate in the section 6 shape. If it is red, stop: report it, leave the merge uncommitted, and print both ways out, `git commit` and `git merge --abort`.
+6. Print the payload verbatim: the message `Merge <baseRefName> into <headRefName>`, the push target, the saved resolution diff, one line per file saying what was kept from each side, and the gate result. Ask through the question tool: **send**, **abort and continue with the review**, or **leave it and stop**. Anything else counts as the last.
+7. On **send**: `git commit` with that message, re-check freshness as in section 8 step 2, push as in section 8 step 3, record `round <k> @ <sha> — base merge — commit <sha>`, then start again from section 1 at the new head. On **abort**: `git merge --abort`, then section 2 with the conflict reported.
+
+A base merge counts as a send round. No review fix ever goes into it.
 
 ## 2. Collect
 
@@ -85,6 +108,8 @@ A failure's **signature** is its failing step plus its first error line. For the
 - The payload carries no commit. A push starts new runs, and the old ones judge a commit nobody will merge.
 - `gh run view <run-id> --json attempt -q .attempt` is `1`. One re-run per commit, whoever started it.
 - Nothing that would run deploys, publishes or migrates data. `--failed` also runs every job that depends on a failed one, so read the workflow file at `headRefOid` and follow `needs:`. If you cannot read it, do not propose the re-run.
+
+When a `base-red` check is recorded as fixed on the base, offer the base merge now, before any fix touches the tree. On yes, run *Conflicts with the base* from its fetch; there, a clean `merge-tree` result means the merge needs no resolution, not that it can be skipped.
 
 ## 4. Classify
 
