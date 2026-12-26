@@ -87,6 +87,20 @@ class ThreadTests(unittest.TestCase):
         out = ar.awaiting([thread([c(user("bot[bot]", bot=True), T1)])], [], [], "me")[0]
         self.assertTrue(out["bot"])
 
+    def test_bot_flag_covers_every_other_author(self):
+        bot, me, human = user("lint", bot=True), user("me"), user("rev")
+        cases = [
+            ("bot after viewer", [bot, me, bot], True),
+            ("viewer then bot", [me, bot], True),
+            ("human joins bot", [bot, human], False),
+            ("bot joins human", [human, bot], False),
+            ("ghost with bot", [bot, None], False),
+        ]
+        for name, authors, expected in cases:
+            with self.subTest(name):
+                t = thread([c(a, T1, db=i) for i, a in enumerate(authors, 1)])
+                self.assertIs(ar.awaiting([t], [], [], "me")[0]["bot"], expected)
+
     def test_login_case_insensitive(self):
         t = thread([c(user("rev"), T1), c(user("me"), T2)])
         self.assertEqual(ar.awaiting([t], [], [], "ME"), [])

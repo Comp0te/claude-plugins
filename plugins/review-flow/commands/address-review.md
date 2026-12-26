@@ -65,7 +65,7 @@ Number the `conversation` items `A1…An` in the order the script returns them. 
 
 Checks: `gh pr checks <N> --json name,state,link,bucket`. Confirm they belong to `headRefOid` (`gh pr view <N> --json statusCheckRollup` carries the SHA); a tick on an earlier head is worth nothing. Number the failures `C1…Cn`.
 
-Nothing awaiting and every check green: report "nothing waiting on you", write no handoff, stop.
+Nothing awaiting after the skip rule in section 9 and every check green: report "nothing waiting on you", write no handoff, stop.
 
 ## 3. Triage failing checks
 
@@ -88,9 +88,12 @@ Classify each `A<n>` as exactly one of:
 - `clarify` — unclear or not settleable; a drafted question names what is open, no change.
 - `answer` — a question with no change implied; reply drafted from the code.
 - `defer` — valid but out of scope (a large refactor); reply proposes a follow-up, no change.
+- `no-action` — asks for nothing (thanks, an approval, a coverage or preview report), or a bot's item the rule below rules out. No reply, no change; listed in the report with the reason.
 - `needs-user` — the fix touches an Ask First area (CI workflow files, dependency manifests or lockfiles, secrets or environment files, auth or permission code, a frozen constraint of the plan this branch was built from), or would require editing a test the comment is not about. Ask through the question tool at the point you detect it; no change until answered.
 
 A comment that asserts behavior ("this crashes when…", "race here", "leaks") is a **defect claim** and goes to section 5 before it can be `fix` or `dispute`. Style, naming, questions and scope requests are decided here: no verifier; check the repo's convention, `fix` if it matches, else `dispute` citing the convention. For a `real` check, treat it as a defect claim too.
+
+**An item with `bot: true` is optional.** Only bots are asking, so it earns a change only as a real bug on a line this pull request changed (`git diff <base>...HEAD -- <path>`). Its defect claims go to section 5 like any other: confirmed on a changed line is `fix`; confirmed elsewhere is `no-action`, reported as pre-existing; refuted is `dispute` in a thread and `no-action` otherwise. Its style and scope suggestions are `no-action`. Once a person joins the thread the flag is false and the ordinary rules apply.
 
 Resolve the plan the branch was built from the way `/review-flow:branch-review` does, archived plans included, and take only the frozen constraints, never the Code Map or the steps. A comment that would break one is `needs-user`. Nothing resolving is stated in the report.
 
@@ -98,7 +101,7 @@ An outdated thread (`outdated: true`) is still classified; its reply cites the c
 
 ## 5. Verify defect claims
 
-Dispatch one `finding-gate-verifier` with every defect claim as a finding: `id` = `A<n>` or `C<n>`, `file:line`, the restated claim, the fenced comment as the claim's source, evidence level `unstated`. The tree is the repository root, and the state is "live working tree at PR head `<headRefOid>`, clean". Map the verdicts:
+Dispatch one `finding-gate-verifier` with every defect claim as a finding: `id` = `A<n>` or `C<n>`, `file:line`, the restated claim, the fenced comment as the claim's source, evidence level `unstated`. The tree is the repository root, and the state is "live working tree at PR head `<headRefOid>`, clean". Map the verdicts, except that a `bot: true` item follows its rule in section 4:
 
 - `TRUE POSITIVE` → `fix`.
 - `CONFIRMED, RATIONALE WRONG` → `fix` following the verifier's corrected basis; the reply names the actual cause.
@@ -172,7 +175,7 @@ source: thread:<id> | review:<databaseId> | comment:<databaseId>
 url: <url>
 reply-to: <databaseId or ->
 file: <path>:<line or ->
-class: fix | dispute | clarify | answer | defer | needs-user
+class: fix | dispute | clarify | answer | defer | needs-user | no-action
 verifier: <verdict or ->
 evidence: <file:line read, or command run and its result>
 change: <one line, or ->
@@ -194,7 +197,7 @@ Print, verbatim, in four groups:
 3. **Replies** — per item: the id, the target, and the full body assembled from `reply-lead` + `reply-basis` in the section 6 shape, `<details>` fold included, with `<sha>` shown as a placeholder filled after the push. The target is the `in_reply_to` id for a thread. For a review or an issue comment it is a top-level comment that opens with a link to the item's `url` and a `>` quote of the item's first non-empty line, then the lead, so the filter in section 2 sees the item as answered. Under the replies, one line per over-length lead with its reason.
 4. **Re-runs** — per `flaky` or `infra` check: run id and class.
 
-`fix` contributes the change and its reply; `dispute`, `answer`, `clarify` and `defer` contribute replies only. Then list every `needs-user` and `clarify` item that is **not** in the payload, so what stays unanswered is visible.
+`fix` contributes the change and its reply; `dispute`, `answer`, `clarify` and `defer` contribute replies only; `no-action` contributes nothing to the payload. Then list every `needs-user` and `clarify` item that is **not** in the payload, so what stays unanswered is visible.
 
 **Ask for approval with the question tool, not as a closing paragraph.** Anything other than explicit approval — silence, a question, a partial objection — sends nothing: the fixes stay uncommitted and the handoff keeps `verdict: pending`. If the user amends a reply, re-print the whole amended payload and ask again.
 
@@ -223,6 +226,7 @@ After each send that returned a URL (a re-run: exit 0), write that item's `verdi
 - `committed` for a `fix` item, with the commit SHA
 - `replied <url>`
 - `rerun <run-id>`
+- `no-reply`, for a `no-action` item, written when the report is printed
 - `not-sent — <why>`
 
 A send with no returned URL is `not-sent — <error>`, never `replied`. Then append the round line to `rounds:`:
@@ -231,7 +235,7 @@ A send with no returned URL is `not-sent — <error>`, never `replied`. Then app
   - round <k> @ <sha> — sent YYYY-MM-DD — commit <sha>, replies <n>, reruns <m>
 ```
 
-On the next invocation, an item whose source id is already `replied` is skipped even when the script returns it, and is never sent again.
+On the next invocation or round, skip an item only when a record has the same `source` **and** the same `url` with verdict `replied` or `no-reply`. A thread's `url` is its last comment's, so a reviewer who writes again in an answered thread produces a new item, never a skipped one.
 
 ## 10. Bounded loop
 
@@ -239,7 +243,7 @@ If anything was pushed or re-run, wait with `gh pr checks <N> --watch --interval
 
 Stop when:
 
-- every check is green and nothing is awaiting;
+- every check is green and nothing is awaiting except `no-action` items;
 - 3 send rounds have run in this invocation: report what is left;
 - a check fails twice with the same failing step and the same first error line: report it as not progressing;
 - the user declines a round.

@@ -45,7 +45,9 @@ def awaiting(threads, reviews, comments, viewer):
         last, _ = who(cs[-1].get("author"))
         if last.lower() == me:
             continue
-        root, bot = who(cs[0].get("author"))
+        root, _ = who(cs[0].get("author"))
+        others = [who(x.get("author")) for x in cs]
+        bot = all(is_bot for login, is_bot in others if login.lower() != me)
         items.append({
             "id": f"thread:{t['id']}", "kind": "thread", "url": cs[-1]["url"],
             "author": root, "last_author": last, "bot": bot, "at": cs[-1]["createdAt"],
