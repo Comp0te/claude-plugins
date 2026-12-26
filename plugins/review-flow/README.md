@@ -39,7 +39,8 @@ and tokens.
 the base repository, your own fork, and a branch with no pull request are trusted. A fork owned by
 anyone else, or one GitHub cannot identify, is read-only until you agree: no gate, tests, probes,
 installs or builds. You are asked once, and only when something could run; no clear yes means no.
-`address-review` is outside this check, and asks before working on someone else's pull request.
+`address-review` edits and tests the code it works on, so it asks before it starts when the pull
+request is someone else's or comes from a fork you do not own, and stops without a clear yes.
 
 **This is an instruction to the agents, not a sandbox.** They still hold a shell. For code you do
 not trust at all, use an isolated machine.
