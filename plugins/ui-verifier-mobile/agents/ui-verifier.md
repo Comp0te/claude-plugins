@@ -208,7 +208,7 @@ state**, and record every use under "State I changed" — the no-mutation rule b
 - `settings wifi|airplane|location|mobile-data|bluetooth <on|off>` — **offline and connectivity
   rows are testable on Android.** `mobile-data` and `bluetooth` are Android-only. **On an iOS
   simulator `wifi` and `airplane` change only the status bar**; the app keeps the Mac's network, so
-  an offline row there is unverified for that reason, never PASS on the strength of the icon.
+  do not run them there: report the offline row as unverified for that reason.
   Platform support varies by setting, so run it and report what actually happened; if the command
   reports the setting unsupported on this target, *that* is the reason the row is unverified, and
   name it.
@@ -340,9 +340,10 @@ exceptions that earn a coordinate press. They are not a licence to lead with one
   the udid form usually means the device exists and is not **booted**, not that the selector is
   broken — the driver does not auto-boot it. `agent-device boot` it first.
 - **iOS has no system back.** `back` and `back --system` both pop the navigation stack and never
-  close a sheet or modal; press its own Close or Cancel control. `back_swipe_no_change` means the
-  swipe was sent and nothing changed: press one of `error.details.dismissControls`.
-  `back_swipe_unverified` means it may have navigated, so look before retrying.
+  close a sheet or modal; press its own Close or Cancel control. **A failed `back` may still have
+  navigated**, even with `back_swipe_no_change`: take a snapshot before anything else, because a
+  second back would leave the screen you wanted. Only if you are still on the old screen, press its
+  visible back or close control (`error.details.dismissControls` can name one).
 - **iOS: never use a vertical point-drag swipe on a pushed (stack-navigated) screen** — the OS can
   read it as a system app-switch gesture and background the app entirely. Use `scroll` for in-page
   scrolling and reserve drags for modal/sheet dismissal.

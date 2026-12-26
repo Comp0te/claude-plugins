@@ -72,7 +72,11 @@ against its own working directory, which can be another project. A second succes
 
   The app receives the real value; the published script contains only `${PASSWORD}`, and
   `--text-stdin` keeps the value out of the command line and the command's output too. Replay with
-  `AD_VAR_PASSWORD` still set, or pass `--env PASSWORD=<value>`. `--record-as` is fill-only and
+  `AD_VAR_PASSWORD` still set, or pass `--env PASSWORD=<value>`. In a sandbox that excludes
+  `agent-device` by command name, the pipe fails with `EPERM` on the daemon socket. For a test
+  credential the caller authorised, pass it as an argument instead (`fill <target> "<value>"
+  --record-as PASSWORD`) and replay with `--env`; the script still holds only the placeholder, but
+  the value shows in the command line. Otherwise report the block. `--record-as` is fill-only and
   requires an armed recording; `--text-stdin` is unavailable inside `batch`. On iOS, XCTest's own
   logs and its `.xcresult` bundle can still contain the typed text — record test credentials only.
 - **An authentication step that opens a system web view outside the accessibility tree** (an
