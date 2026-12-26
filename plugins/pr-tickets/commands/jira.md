@@ -187,6 +187,15 @@ git rev-parse origin/"$base"        # record this as <base-sha>
 
 Fail loudly here instead. A transient `gh` error costs one re-run; a ticket pinned to a non-commit costs whoever opens it a full investigation that ends in nothing.
 
+**A base branch deleted after the merge is not a reason to stop.** It is routine for a stacked PR. When the fetch fails because the branch is gone, and only then, find where the work landed:
+
+```bash
+gh pr view <N> --json state -q .state      # anything but MERGED: stop and report
+gh pr list --state merged --head "$base" --json number,baseRefName,mergedAt
+```
+
+The PR whose head was the deleted branch names the next base. Repeat with its `baseRefName` until a branch fetches, and use that one as `$base`. If a step returns no PR, or several with different bases, ask the user which branch to verify against; if you cannot ask, stop. Never fall back to the default branch by assumption: it may not hold the work yet. Name the branch you landed on, and the path to it, in the report and in every ticket.
+
 **`<base-sha>` is the commit everything downstream pins to** — the verdicts here, the line numbers in every ticket, and the sentence in each description that says where those line numbers came from. Record it once and quote it everywhere; a ticket citing lines from a commit nobody named is a ticket whose locations rot silently.
 
 Materialise it read-only. `git archive` is a pure object-database read — no working tree, no index, no `.git/worktrees` entry, no network:
