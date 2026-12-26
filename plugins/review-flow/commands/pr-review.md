@@ -306,7 +306,7 @@ Deleted lines are the blind spot every other check shares: reviewers read what w
 
 - Do not publish any part of the report before every check has reported. No addenda, no corrections to a section you already wrote — the user gets exactly one report.
 - While waiting, ground findings yourself by **reading** the code an agent cited. The gate was settled in step 3 — do not run it again. This raises a finding's `evidence` level; it never removes a finding.
-- **Run any `proposed-probe` serially, once every agent has reported** and nothing else is touching the tree — see *Running the probes* below for the environment and the bounds. Resolve each probe to `verified: <what failed>` or drop the finding. If a probe cannot be run, keep it as `proposed-probe` and say so in the report rather than silently promoting or dropping it.
+- **Unless execution is off, run any `proposed-probe` serially, once every agent has reported** and nothing else is touching the tree — see *Running the probes* below for the environment and the bounds. Resolve each probe to `verified: <what failed>` or drop the finding. If a probe cannot be run, keep it as `proposed-probe` and say so in the report rather than silently promoting or dropping it.
 - If an agent dies or never returns, note it in the report as a failed check and continue — never block the whole report on one check.
 
 ### How to wait

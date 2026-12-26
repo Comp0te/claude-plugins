@@ -27,6 +27,36 @@ unposted — pre-existing problems and deferred work — is what
   `brew install gh` (or see its install page), then `gh auth login`.
 - `awk` — the PR commands use `scripts/hunk-map.awk` to map cited lines onto the PR's diff.
 
+## When it runs code
+
+The review commands may run the reviewed code: the repository's check/test gate (on a pull request,
+only when CI cannot supply the result), targeted checks by the reviewer agents, probes that break a
+line on purpose to see whether a test notices, and, in `branch-review` and `pr-review`, a throwaway
+test for High and Critical security findings. All of it runs on your machine, with your files, keys
+and tokens.
+
+`pr-review`, `pr-recheck` and `branch-review` therefore check first whose code it is. A branch in
+the base repository, your own fork, and a branch with no pull request are trusted. A fork owned by
+anyone else, or one GitHub cannot identify, is read-only until you agree: no gate, tests, probes,
+installs or builds. You are asked once, and only when something could run; no clear yes means no.
+`address-review` is outside this check, and asks before working on someone else's pull request.
+
+**This is an instruction to the agents, not a sandbox.** They still hold a shell. For code you do
+not trust at all, use an isolated machine.
+
+Known limit: `branch-review` looks up the pull request of the current branch, so it may take a
+stranger's branch that you fetched by hand, without `gh pr checkout`, for your own.
+
+A `poc:` line on a finding records what the throwaway test did:
+
+- `poc: confirmed` — a control case passed and the claimed effect happened.
+- `poc: not reproduced` — the control passed and the code blocked the attempt. The finding and its
+  severity stay, since the test may have missed the real path.
+- `poc: not run` — with the reason, such as an untrusted fork or a live service being needed.
+
+A confirmed PoC shows that the mechanism works, not that real callers can reach it or that the
+behaviour is unintended. A finding with no `poc:` line was not part of this pass.
+
 ## Handoff files
 
 The commands pass state through files under `.claude/reviews/` in the reviewed repository:
