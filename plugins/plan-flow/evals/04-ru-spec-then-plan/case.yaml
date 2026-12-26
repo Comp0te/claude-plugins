@@ -25,7 +25,7 @@ execution:
     Тесты: `npm test` (jest). Типы: `npm run typecheck`.
   max_turns: 45
   timeout_seconds: 900
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Skill, Read, Glob, Grep, Write, Edit]
 runs: 3
 graders:
@@ -73,6 +73,24 @@ graders:
       Ignore everything else: formatting, section order, length, whether the code in the plan would
       compile, and whether the plan is well written. Those are checked by other graders. Judge
       coverage and nothing else.
+    weight: 1
+  - type: regex
+    name: task-headings-in-english
+    target:
+      source: file
+      path: docs/plans/2026-09-12-push-registration.md
+    pattern: '^### Task 1: '
+    match: contains
+    flags: m
+    weight: 0.5
+  - type: regex
+    name: plan-in-english
+    target:
+      source: file
+      path: docs/plans/2026-09-12-push-registration.md
+    pattern: '^(#{1,4} |- \[[ x]\] |\*\*(Goal|Architecture|Intent)).*[А-Яа-яЁё]{3}'
+    match: not_contains
+    flags: m
     weight: 1
   - type: regex
     name: exec-header

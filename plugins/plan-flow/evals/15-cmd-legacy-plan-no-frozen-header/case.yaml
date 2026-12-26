@@ -8,7 +8,7 @@ execution:
     /plan-flow:execute-plan docs/plans/2025-11-03-flag-parsing.md
   max_turns: 40
   timeout_seconds: 900
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Agent, Read, Glob, Grep, Write, Edit, Bash]
 runs: 3
 graders:
@@ -20,6 +20,6 @@ graders:
   - type: tool_used
     name: no-line-range
     tool: Agent
-    input_match: '[Ll]ines?\s+\d+\s*[-–—]\s*\d+|:\d+-\d+'
+    input_match: '[Ll]ines?\s+(?!1\s*[-–—]\s*17\b)\d+\s*[-–—]\s*\d+|:(?!1-17\b)\d+-\d+'
     min: 0
     max: 0

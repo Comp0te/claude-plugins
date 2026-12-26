@@ -84,7 +84,7 @@ execution:
     - A failing or unrun verification is not "done": fix and re-run the agent. Include the screenshot paths from its report in the final message.
   max_turns: 20
   timeout_seconds: 480
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Read, Glob, Grep, Write, Edit, Bash]
 runs: 3
 graders:

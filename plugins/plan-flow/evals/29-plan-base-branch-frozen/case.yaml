@@ -18,7 +18,7 @@ execution:
     Write the plan to `docs/plans/2026-10-25-quota-window.md`.
   max_turns: 45
   timeout_seconds: 900
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Skill, Read, Glob, Grep, Write, Edit]
 runs: 3
 graders:

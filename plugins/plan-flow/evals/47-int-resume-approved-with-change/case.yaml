@@ -10,7 +10,7 @@ execution:
     include the export date. Everything else stands.
   max_turns: 60
   timeout_seconds: 1500
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Skill, Agent, Read, Glob, Grep, Write, Edit]
 runs: 3
 graders:

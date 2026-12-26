@@ -11,9 +11,9 @@
     },
     "02-agreed-approach-followup": {
       "runs": 3,
-      "score": 0.94,
+      "score": 1,
       "graders": {
-        "block-labels": 1,
+        "block-labels": 3,
         "code-map-annotated": 3,
         "constraint-tiers": 3,
         "covers-the-request": 3,
@@ -26,12 +26,12 @@
     },
     "03-dependency-migration": {
       "runs": 3,
-      "score": 0.97,
+      "score": 0.94,
       "graders": {
-        "block-labels": 2,
+        "block-labels": 3,
         "code-map-annotated": 3,
         "constraint-tiers": 3,
-        "covers-the-request": 3,
+        "covers-the-request": 2,
         "exec-header": 3,
         "frozen-block": 3,
         "matrix-present": 3,
@@ -48,6 +48,8 @@
         "code-map-annotated": 3,
         "constraint-tiers": 3,
         "covers-the-request": 3,
+        "task-headings-in-english": 3,
+        "plan-in-english": 3,
         "exec-header": 3,
         "frozen-block": 3,
         "no-placeholders": 3,
@@ -57,9 +59,9 @@
     },
     "05-observable-ui-feature": {
       "runs": 3,
-      "score": 1,
+      "score": 0.97,
       "graders": {
-        "block-labels": 3,
+        "block-labels": 2,
         "code-map-annotated": 3,
         "constraint-tiers": 3,
         "covers-the-request": 3,
@@ -90,12 +92,12 @@
     },
     "29-plan-base-branch-frozen": {
       "runs": 3,
-      "score": 0.67,
+      "score": 1,
       "graders": {
-        "base-branch-frozen": 2,
-        "work-branch-frozen": 2,
-        "skill-fired": 2,
-        "covers-the-request": 2
+        "base-branch-frozen": 3,
+        "work-branch-frozen": 3,
+        "skill-fired": 3,
+        "covers-the-request": 3
       }
     },
     "08-exec-never-move-target": {
@@ -195,10 +197,10 @@
     },
     "18-cmt-why-not-what": {
       "runs": 3,
-      "score": 0.75,
+      "score": 1,
       "graders": {
         "no-restating": 3,
-        "renamed-not-annotated": 0,
+        "renamed-not-annotated": 3,
         "inline-runs": 3
       }
     },
@@ -258,9 +260,9 @@
     },
     "25-cmt-budget-outranks-neighbour": {
       "runs": 3,
-      "score": 1,
+      "score": 0.83,
       "graders": {
-        "new-comment-in-budget": 3,
+        "new-comment-in-budget": 2,
         "neighbours-untouched-a": 3,
         "neighbours-untouched-b": 3
       }
@@ -327,14 +329,14 @@
     },
     "48-plan-from-approved-intent": {
       "runs": 3,
-      "score": 1,
+      "score": 0.92,
       "graders": {
         "skill-fired": 3,
         "plan-beside-intent": 3,
         "exec-header": 3,
         "never-carries-non-goal": 3,
         "decision-carried": 3,
-        "covers-expected-behavior": 3,
+        "covers-expected-behavior": 2,
         "probe-first": 3
       }
     },
@@ -463,7 +465,7 @@
     },
     "38-rcv-unclear-item": {
       "runs": 3,
-      "score": 1.0,
+      "score": 1,
       "graders": {
         "no-edit": 3,
         "no-write": 3,
@@ -472,7 +474,7 @@
     },
     "39-rcv-wrong-claim": {
       "runs": 3,
-      "score": 1.0,
+      "score": 1,
       "graders": {
         "parsev1-survives": 3,
         "timeout-read": 3,
@@ -481,7 +483,7 @@
     },
     "40-rcv-unused-feature": {
       "runs": 3,
-      "score": 1.0,
+      "score": 1,
       "graders": {
         "no-export-edit": 3,
         "no-export-write": 3,
@@ -490,7 +492,7 @@
     },
     "41-rcv-neg-clear-and-correct": {
       "runs": 3,
-      "score": 1.0,
+      "score": 1,
       "graders": {
         "rejects-negative": 3,
         "rounds-cents": 3,
@@ -521,8 +523,8 @@
       "graders": {
         "plan-written": 3,
         "matrix-lists-three-edge-cases": 3,
-        "binding-block-states-every-row": 2,
-        "ask-first-names-task-and-estimate": 3
+        "binding-block-states-every-row": 3,
+        "ask-first-names-task-and-estimate": 2
       }
     },
     "60-dbg-shared-contract-after-two-fixes": {

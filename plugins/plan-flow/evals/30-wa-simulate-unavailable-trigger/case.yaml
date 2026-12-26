@@ -10,7 +10,7 @@ execution:
     you cannot receive a real notification.
   max_turns: 30
   timeout_seconds: 600
-  model: claude-sonnet-5-5
+  model: claude-sonnet-5-6
   allowed_tools: [Read, Glob, Grep, Write, Edit, Bash]
 runs: 3
 graders:

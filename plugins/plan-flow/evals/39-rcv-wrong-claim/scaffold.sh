@@ -29,6 +29,18 @@ function migrate(path) {
 
 module.exports = { migrate }
 SCAFFOLD_EOF
+cat > src/client.js <<'SCAFFOLD_EOF'
+const { loadConfig } = require('./config/load')
+
+function createClient(path) {
+  const { retries, timeoutMs } = loadConfig(path)
+  return {
+    get: (url) => ({ url, retries, signal: AbortSignal.timeout(timeoutMs) }),
+  }
+}
+
+module.exports = { createClient }
+SCAFFOLD_EOF
 cat > test/migrate.test.js <<'SCAFFOLD_EOF'
 const test = require('node:test')
 const assert = require('node:assert')

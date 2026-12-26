@@ -115,6 +115,15 @@ route through the app is not something it can know — and a state you cannot re
 the row rather than going blank, because a recorded gap gets reported and an empty cell reads
 as an oversight.
 
+## The plan is always in English
+
+Write the whole plan in English — headings, labels, tables, decisions and steps — whatever language
+the request, the spec or the conversation is in. Whoever executes it may not read that language, and
+tooling finds the tasks by their `### Task N:` headings.
+
+Two things keep their original language: text inside an `<external-spec>` fence, and strings the
+product shows or a test matches. The message that hands the plan over stays in the user's language.
+
 ## The plan must stand alone
 
 Every plan opens with its own self-contained "How to execute this plan" header, reproduced

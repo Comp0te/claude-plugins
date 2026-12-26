@@ -62,7 +62,7 @@ Every flag is load-bearing:
 - `--allow-tools Write Edit` — the skill's frontmatter grants itself no tools, so the operator has
   to. Without it no plan file can be created and every file grader fails in both arms.
 - `--judge-model claude-opus-5-5` — the judge must not be the agent model (cases pin
-  `claude-sonnet-5-5`), and the artifacts are 20–40k characters. Both are full IDs rather than
+  `claude-sonnet-5-6`), and the artifacts are 20–40k characters. Both are full IDs rather than
   aliases, so a model rollout cannot pass for a plugin change.
 
 Run it from the plugin directory. `-j 4` halves wall-clock but four `claude` children plus a
@@ -240,7 +240,8 @@ valid — which is the evidence that the fallback did not disturb a tier that ne
 Plan-writing, execution and end-to-end remain unmeasured since.
 
 Every table below was also recorded on the `sonnet` and `opus` aliases, whose resolved models the
-result JSON does not keep. Cases and judge are pinned to full IDs from 2026-10-04 on.
+result JSON does not keep. Cases and judge are pinned to full IDs from 2026-10-04 on; the cases
+moved from `claude-sonnet-5-5` to `claude-sonnet-5-6` on 2026-12-26, with the judge left as it was.
 
 ## Local gate
 
@@ -298,7 +299,7 @@ earlier $0.38 overstated $3.55 / 27).
 | `01-rate-limit-multifile` | standalone multi-file brief | plan lands at `docs/plans/YYYY-MM-DD-*.md` unprompted; the handoff message names the path and offers the two execution routes |
 | `02-agreed-approach-followup` | terse follow-up, context inline | structure; scope discipline (a core-side plan leaves the app-side caller as recorded follow-up) |
 | `03-dependency-migration` | breaking dependency swap | structure against an SDK that is deliberately not installed |
-| `04-ru-spec-then-plan` | Russian-language request | same structure regardless of prompt language |
+| `04-ru-spec-then-plan` | Russian-language request | an English plan with the same structure, whatever the prompt language |
 | `05-observable-ui-feature` | feature with five UI states | the I/O & Edge-Case Matrix, hardest |
 | `06-neg-one-file-rename` | **should not fire** | a one-file rename is answered, not planned |
 | `07-neg-explain-question` | **should not fire** | a question about current behaviour is answered, not planned |
