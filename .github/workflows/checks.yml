@@ -40,6 +40,7 @@ jobs:
       - run: python3 -m unittest discover -s tests/sdlc-metrics
       - run: python3 -m unittest discover -s tests/recurring-findings
       - run: python3 -m unittest discover -s tests/review-flow/awaiting-reply
+      - run: python3 -m unittest discover -s tests/review-flow/execution-trust
 
   claude-cli:
     name: manifests validate and the progress bar's tests pass
