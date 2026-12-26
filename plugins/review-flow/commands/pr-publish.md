@@ -6,7 +6,11 @@ argument-hint: <pr-number>
 
 Publish findings from an existing `/pr-review` handoff file to the pull request `$ARGUMENTS`.
 
+<!-- shared:bind-pr-number -->
+
 **Bind the PR number once as `<N>` and use `<N>` everywhere below.** Never re-expand the raw argument text into a later command line: the argument routinely carries a long instruction block alongside the number, and re-expanding it at each mention copies that whole block into context several times over, for nothing.
+
+<!-- /shared:bind-pr-number -->
 
 This is the only command in the review flow that writes to GitHub, and the pull request belongs to someone else. Nothing reaches the PR until the user has seen the exact payload and approved it in this session. You MUST NOT approve the PR, request changes, or push commits — comment-only.
 

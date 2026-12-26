@@ -144,5 +144,31 @@
       "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/pr-recheck.md"
     ]
+  },
+  "settle-quantifiers": {
+    "source": "shared/review-flow/settle-quantifiers.md",
+    "targets": [
+      "plugins/review-flow/agents/deletion-check.md",
+      "plugins/review-flow/agents/pr-test-analyzer.md",
+      "plugins/review-flow/agents/silent-failure-hunter.md",
+      "plugins/review-flow/agents/type-design-analyzer.md"
+    ]
+  },
+  "finding-record": {
+    "source": "shared/review-flow/finding-record.md",
+    "targets": [
+      "plugins/review-flow/agents/deletion-check.md",
+      "plugins/review-flow/agents/pr-test-analyzer.md",
+      "plugins/review-flow/agents/silent-failure-hunter.md",
+      "plugins/review-flow/agents/type-design-analyzer.md"
+    ]
+  },
+  "bind-pr-number": {
+    "source": "shared/review-flow/bind-pr-number.md",
+    "targets": [
+      "plugins/review-flow/commands/address-review.md",
+      "plugins/review-flow/commands/pr-publish.md",
+      "plugins/review-flow/commands/pr-recheck.md"
+    ]
   }
 }

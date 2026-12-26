@@ -65,6 +65,8 @@ Do not review comment *style*, and do not report comments that merely restate ob
 
 ## Settle your own quantifiers before you emit
 
+<!-- shared:settle-quantifiers -->
+
 More than half of every finding this pipeline has put through its verification gate came back `CONFIRMED, RATIONALE WRONG` — the defect real, the explanation broken. Nine in ten of those broke on something the reviewer was already holding the files to check. This is that list:
 
 - **Counts and universals: enumerate, never assert.** "every call site", "all N handlers", "the only way to reach this", "no test covers it", "nothing resets it". List the members you actually found and say how you enumerated them; if the list is too long to give, the claim is too strong to make. Ones that were wrong: "five dispatch sites" (four), "eight of the nine changed call sites" (seven), "on every navigation" (only the first navigation to each lazy chunk).
@@ -74,7 +76,11 @@ More than half of every finding this pipeline has put through its verification g
 
 **None of this asks you to soften a finding.** A defect you cannot fully characterise is still worth reporting: state the mechanism you verified and mark the part you could not settle as unsettled, rather than rounding it up. What you must not do is weld a verified mechanism to a confident quantifier you never checked. Running a probe does not protect you here — a probe verifies the mechanism, and these claims live in the generalisation on top of it.
 
+<!-- /shared:settle-quantifiers -->
+
 ## Output
+
+<!-- shared:finding-record -->
 
 Emit each finding as a block of `key: value` lines, each key at the start of its line, in
 this order and spelled exactly so — the review's handoff uses the same keys, so nothing
@@ -86,6 +92,8 @@ issue: <what is wrong>
 why: <the consequence — what breaks, for whom, under which condition>
 fix: <the concrete change>
 evidence: verified: <check you ran> | grounded: <paths you read> | proposed-probe: <file, lines, change, expected failure> | diff-only
+
+<!-- /shared:finding-record -->
 
 Separate findings with a blank line. No severity and no verdict.
 

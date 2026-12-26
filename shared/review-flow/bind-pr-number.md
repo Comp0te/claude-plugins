@@ -1,0 +1,1 @@
+**Bind the PR number once as `<N>` and use `<N>` everywhere below.** Never re-expand the raw argument text into a later command line: the argument routinely carries a long instruction block alongside the number, and re-expanding it at each mention copies that whole block into context several times over, for nothing.

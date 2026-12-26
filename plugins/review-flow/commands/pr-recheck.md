@@ -8,7 +8,11 @@ Re-check the pull request `$ARGUMENTS` against the review already recorded for i
 
 One exception, and only one: re-running a recorded probe may need a temporary worktree, which writes a `.git/worktrees` entry (section 3). It is removed at the end of the flow. Everything else in this command reads.
 
+<!-- shared:bind-pr-number -->
+
 **Bind the PR number once as `<N>` and use `<N>` everywhere below.** Never re-expand the raw argument text into a later command line: the argument routinely carries a long instruction block alongside the number, and re-expanding it at each mention copies that whole block into context several times over, for nothing.
+
+<!-- /shared:bind-pr-number -->
 
 ## Operating assumptions
 

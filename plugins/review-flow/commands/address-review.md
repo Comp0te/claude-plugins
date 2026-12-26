@@ -6,7 +6,11 @@ argument-hint: <pr-number>
 
 Work through the review of your own pull request `$ARGUMENTS`. You MAY edit tracked files in the local checkout, to fix what a comment or a failing check justifies. The only other files you may write are `.claude/reviews/pr-<N>-address.md` in the main repository root and scratch directories outside the repository. Everything that leaves the machine — a commit, a push, a reply, a check re-run, a review request — waits for an approval of the exact payload, in section 7 or, for a base merge, in section 1, and is not done by anything before it. It never resolves a review thread; that is the reviewer's call. The deliverables are local fixes, the handoff file and one report in chat.
 
+<!-- shared:bind-pr-number -->
+
 **Bind the PR number once as `<N>` and use `<N>` everywhere below.** Never re-expand the raw argument text into a later command line: the argument routinely carries a long instruction block alongside the number, and re-expanding it at each mention copies that whole block into context several times over, for nothing.
+
+<!-- /shared:bind-pr-number -->
 
 ## Operating assumptions
 
