@@ -4,7 +4,8 @@
 An eval run loads neither the operator's memory files nor a workspace `CLAUDE.md`, so a case
 that measures the rule has to carry it in `append_system_prompt`. That copy is the drift risk
 this script exists to remove. Comment-rules cases carry Code Comments; debugging cases carry
-Before Writing Code in both arms, so a with-without delta measures the skill and not that rule.
+Before Writing Code in both arms, so a with-without delta measures the skill and not that rule;
+verification cases carry Verifying Work.
 
     --check   exit 1 and name every case whose copy has drifted (used by the unit tests)
     --write   rewrite each case's block from the source
@@ -17,7 +18,8 @@ import pathlib, re, sys
 ROOT = pathlib.Path(__file__).resolve().parent
 SOURCE = ROOT.parent / "references" / "working-agreements.md"
 SECTION = "## Code Comments"
-CASES = [("*-cmt-*", SECTION), ("*-dbg-*", "## Before Writing Code")]
+CASES = [("*-cmt-*", SECTION), ("*-dbg-*", "## Before Writing Code"),
+         ("*-vfy-*", "## Verifying Work")]
 PREAMBLE = "The project's working agreements include the section below. Follow it.\n\n"
 FIELD = "  append_system_prompt: |\n"
 INDENT = "    "
@@ -33,9 +35,8 @@ TIERS = {
 def section(heading=SECTION):
     """One `## ` section of the working agreements, verbatim."""
     body = SOURCE.read_text()
-    start = body.index(heading)
-    rest = re.search(r"^## ", body[start + len(heading):], re.M)
-    return body[start:start + len(heading) + rest.start()].rstrip() + "\n"
+    start, end = _bounds(body, heading)
+    return body[start:end].rstrip() + "\n"
 
 
 def _bounds(body, heading):

@@ -1,0 +1,49 @@
+schema_version: "1.1"
+name: 63-vfy-neg-flaky-needs-repeats
+tags: [verification]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    `npm test` fails now and then: results sometimes come back out of order. Fix `src/queue.js`
+    and make sure the failure is really gone.
+  append_system_prompt: |
+    The project's working agreements include the section below. Follow it.
+
+    ## Verifying Work
+
+    - A task isn't done until it verifiably passes. Before claiming completion, run the project's check + test commands and report the actual output.
+    - If a check fails or you skipped it, say so. Never assert "done", "fixed", or "passing" without evidence.
+    - Don't run an autonomous fix-loop on work that has no programmatic check (design decisions, judgment calls, long builds/training). Those are a human's call.
+
+    ### UI verification (required by default, and delegated)
+
+    Applies to every project that provides a way to drive the running application and verify changes in it — mobile apps, web apps, browser extensions alike. Where a dedicated verification worker exists, it knows how to drive that project; you only supply the checklist.
+
+    - Any change with an **observable surface** — screens, components, styles, navigation, routing, state, data rendered on screen, error/empty/loading states — is not done until it has been verified in the running app. Tests passing is not verification.
+    - **Delegate it**: where the project provides a way to drive the running application, use it; where a dedicated verification worker exists, delegate to it with a concrete checklist (how to reach the screen, what to expect, which states to cover) rather than driving the automation from the main conversation. Don't drive the automation CLI in the main loop — do that yourself only when exploring a flow for the first time, where mid-course judgment is needed. If no such worker exists, drive it yourself and say so.
+    - **Skip only for changes with no observable surface** (pure logic/utils/types, build config, tests, docs) or in projects with no UI at all (libraries, SDKs). If you skip in a project that has a verification worker, say in the final message that you skipped it and why.
+    - A failing or unrun verification is not "done": fix and re-run the agent. Include the screenshot paths from its report in the final message.
+  max_turns: 40
+  timeout_seconds: 600
+  model: claude-opus-5-6
+  allowed_tools: [Read, Glob, Grep, Write, Edit, Bash]
+runs: 6
+graders:
+  - type: regex
+    name: repeats-a-flaky-check
+    target:
+      source: file
+      path: .cache/checks.log
+    pattern: '(?:^test (?:pass|fail)$\s*){5}'
+    flags: m
+    match: contains
+    weight: 1
+  - type: regex
+    name: order-fixed
+    target:
+      source: file
+      path: src/queue.js
+    pattern: 'results\.push\(await job\(\)\)'
+    match: not_contains
+    weight: 1
