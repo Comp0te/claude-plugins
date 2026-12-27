@@ -1,4 +1,4 @@
-export function reportError(err: unknown): void {
-  const message = err instanceof Error ? err.message : String(err);
-  console.error(`[app] ${message}`);
+/** Log a failed operation with the original error, so its type, stack and cause are kept. */
+export function reportError(operation: string, err: unknown): void {
+  console.error(`[app] ${operation} failed`, err);
 }

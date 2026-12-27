@@ -18,7 +18,9 @@ export function initTheme(): void {
   const storedTheme = isTheme(raw) ? raw : null;
   document.documentElement.dataset.theme = storedTheme ?? systemTheme();
   if (!storedTheme) {
-    dispatch({ type: "theme/set", theme: systemTheme() }).catch(reportError);
+    dispatch({ type: "theme/set", theme: systemTheme() }).catch((err: unknown) =>
+      reportError("theme/set", err),
+    );
   }
 }
 

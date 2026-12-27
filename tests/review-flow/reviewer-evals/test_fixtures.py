@@ -172,7 +172,11 @@ class FixtureIntegrityTest(unittest.TestCase):
                             target.exists(),
                             f"{case_dir.name}: expectation point {point['file']} missing from defect/",
                         )
-                        line_count = len(target.read_text().splitlines())
+                        # Points cover the clean twin's changed lines too, so the longer file bounds them.
+                        twin = trees / "clean" / point["file"]
+                        line_count = max(
+                            len(f.read_text().splitlines()) for f in (target, twin) if f.exists()
+                        )
                         self.assertLessEqual(
                             point["lines"][1],
                             line_count,
