@@ -1,10 +1,12 @@
 ---
-description: Review the current branch, fix what the review found and re-check the fixes — up to two fix passes, each committed locally. The review runs in a nested agent, so only its verdict reaches this session. Never pushes.
-argument-hint: [base-branch]
+description: Review the current branch, fix what the review found and re-check the fixes — up to two fix passes, each committed locally. The review runs in a nested agent, so only its verdict reaches this session. Never pushes. With --auto it asks nothing: recommended decisions are taken, recorded and reported.
+argument-hint: [--auto] [base-branch]
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
 Take the current branch from finished to reviewed, fixed and re-checked. You drive the loop from this session: a nested agent runs the review and hands back a verdict, fixers change the code, you run the gate and commit, and a second nested agent re-checks. **This command edits code and commits locally. It never pushes, never opens a pull request, and never amends or rebases.**
+
+`$ARGUMENTS` may carry `--auto`, in any position. What is left is the base branch.
 
 The findings stay on disk, in the handoff file. What reaches this session is the verdict and the blocker list. Keep it that way: do not read the handoff's bodies in bulk, and do not paste one agent's report into another's dispatch.
 
@@ -40,7 +42,7 @@ other one, and the flow looks identical either way.
   ```
 
   When `gh` answers that there is no pull request, or no remote, the branch is the user's own. Any verdict other than `trusted` stops the run: this command executes and edits the branch's code, and it does not ask for consent to do that to someone else's.
-- **Record `start_head`** for the final report: `git rev-parse HEAD`, or the handoff's `head SHA:` when this run picks up a loop that already has a `fix-pass:` line.
+- **Record `start_head`** for the final report: `git rev-parse HEAD`, or the handoff's `head SHA:` when this run picks up a loop that already has a `fix-pass:` or `auto-fix:` line.
 
 ### Find where the run stands
 
@@ -48,11 +50,11 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 
 | What the header shows | Where the run is |
 | --- | --- |
-| no file; or no `fix-pass:` line and a `head SHA:` that is not `HEAD` | section 1 |
-| no `fix-pass:` line, and `head SHA:` is `HEAD` | section 2 — a review of this exact head already exists, and it is not paid for twice |
+| no file; or no `fix-pass:` or `auto-fix:` line and a `head SHA:` that is not `HEAD` | section 1 |
+| no `fix-pass:` or `auto-fix:` line, and `head SHA:` is `HEAD` | section 2 — a review of this exact head already exists, and it is not paid for twice |
 | the last `rechecked:` line names `HEAD` | section 5 |
-| the last `fix-pass:` line names `HEAD` | section 4 |
-| `fix-pass:` lines, and `HEAD` is none of the above | stop and ask whether to start a fresh review: the branch has moved since that loop |
+| the last `fix-pass:` or `auto-fix:` line names `HEAD` | section 4 |
+| `fix-pass:` or `auto-fix:` lines, and `HEAD` is none of the above | stop and ask whether to start a fresh review: the branch has moved since that loop |
 
 **A reused review stops where a fresh one would.** Before section 2 takes a handoff that already existed, read `check/test gate:` and `ready:` from its header. `fail` stops the run, as `GATE: fail` does in section 1. `no` is handled as `READY: no` is there, for each id it names whose `verdict:` is empty and which has no `decision:` line. A header without these lines stops nothing.
 
@@ -65,6 +67,38 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 - **Questions that are ready at the same moment go out together,** never one per turn.
 
 A stop that is not a decision — pending tracked changes, a red gate, a changed tree — is reported, not asked.
+
+### With `--auto`: nothing waits for the user
+
+`--auto` is for a run nobody is watching. Every point in this command that would ask becomes one of the two things below, and a stop that was never a question stays the stop it was.
+
+**A decision that has a recommendation is taken.** Form the question exactly as *How to ask* says — the options, the recommended one, its reason — then take the recommended option instead of asking. This covers every decision the command asks for: a `NEEDS-DECISION` finding, a blocker a fixer deferred, a question on a nested agent's `QUESTIONS:` line, and whether to start a fresh review when the branch has moved since an earlier loop — start one.
+
+**Where nothing can be recommended, nothing is taken.** When the choice turns on intent that neither the code nor the handoff shows, or the recommended option would leave the machine or change the environment — a push, a pull request, a new dependency, deleting something this run did not create — write `verdict: deferred — needs the user: <the question>` on the finding and go on without it. A recommendation invented to keep the run moving is worse than a finding left open.
+
+**Record a decision before acting on it**, so that a run cut short still shows what it decided:
+
+- on a finding, directly under its `verdict:` line: `decision: <the option taken> — auto: <why it was recommended>; not taken: <the other options>`;
+- for a decision that belongs to no finding, in the handoff header: `auto-decision: <the question> → <the option taken> — <why>`.
+
+`auto:` is what tells a reader of the file that no person made this call. In this mode, never write a `decision:` line without it.
+
+**A fix that rests on an auto decision gets a commit of its own.** Leave such findings out of the pass's groups. Once the pass is committed — or at once, where the pass had nothing else in it — dispatch them one at a time: one `finding-fixer`, its diff reviewed, the full gate run, then one commit for that finding alone, and one line in the handoff header:
+
+```
+auto-fix: F<n> @ <full commit sha>
+```
+
+That commit is what makes the decision reversible: undoing it is one `git revert`. A blocker a fixer deferred is decided and fixed the same way **before** section 4's re-check is dispatched, so the re-check reads it — after pass 2 as well, where it belongs to that pass and is not a third one. An `auto-fix:` line never counts as a pass.
+
+A defective diff or a red gate on such a fix is handled as in section 3: it goes back to the fixer once, and a second one stops the run. After the last of these commits, go to section 4 even when the pass itself was empty or changed no code.
+
+**A stop ends the run.** Pending tracked changes, a detached `HEAD`, a branch that is not the user's own, a gate that is red before any fix or still red after its one re-dispatch, a changed tree, a second defective diff, a commit that failed for anything but signing: the report's first line says what stopped the run.
+
+**The report is also written to disk**, at `.claude/reviews/reports/branch-<slug>-<shortsha>.md` — the handoff's file name, one directory down, where nothing that reads handoffs will take it for one. A run stopped before a handoff exists uses the short SHA of `HEAD`, and `detached` as the slug where there is no branch. Before writing, confirm git ignores the directory: if `git check-ignore -q .claude/reviews/` fails, append `.claude/reviews/` to `.git/info/exclude`, never to a tracked `.gitignore`. It opens with two sections, before anything section 6 lists:
+
+- **Decisions taken for you** — per decision: the question, the options, the one taken and why, the commit that carries it or "no code change", and `git revert <sha>` as the way to undo it. `None.` when there were none.
+- **Left for you** — what was not decided, and why nothing could be recommended.
 
 ## 1. Review, in a nested agent
 
@@ -200,7 +234,7 @@ Handle the return as in section 1, with one difference: an agent that stopped ea
 Decide this once the user has answered whatever section 3 put to them and the answers are in the handoff. Count the `fix-pass:` lines in the header.
 
 - **No blocker with an empty `verdict:`** → section 6.
-- **One pass done, and blockers with an empty `verdict:`** → section 2, pass 2.
+- **Fewer than two passes done, and blockers with an empty `verdict:`** → section 2, the next pass.
 - **Two passes done** → section 6, whatever is left. **There is no third pass.** A finding two fixes could not close is no longer a patch, and each further round costs more than the one before while reviewing less.
 
 ## 6. Report
