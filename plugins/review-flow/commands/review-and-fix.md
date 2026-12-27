@@ -110,7 +110,7 @@ Dispatch **one** general-purpose agent, in the background, with this brief and n
 >
 > - **You cannot ask the user anything.** Where the command would ask, take the path it gives for no answer and put the question on the `QUESTIONS:` line of your return, as you would have asked it, with the answer you would recommend and why.
 > - **Write no chat report.** The handoff file and the deferred-work log are written as the command says. Your final message is the return below and nothing else.
-> - **Waiting.** Make a wait the only tool call of its turn. An agent's report arriving cuts the wait short: that is the wake-up, not a failure. A call cancelled by an arriving report is simply issued again.
+> - **Waiting.** Make a wait the only tool call of its turn. An agent's report arriving cuts the wait short: that is the wake-up, not a failure. The interrupted call moves to the background and its timer keeps running: stop it with `TaskStop`, by the ID its result gives, before you wait again or return. Then wait again if others are still out.
 > - **Stop early** if you have no Agent tool, or if dispatching an agent the command names fails. Say which, and do not do the reviewers' work yourself.
 >
 > Return exactly these lines, then one line per blocker — id, `file:line`, the consequence in a clause:
