@@ -40,7 +40,7 @@ A gate finding on the default branch that has no alert and no PR gets a row here
    | ------- | -------------- | ---------------- |
    | npm | `overrides` | `npm install --package-lock-only` |
    | yarn | `resolutions` | `yarn install --mode=update-lockfile` (Berry), `yarn install` (classic) |
-   | pnpm | `pnpm.overrides` | `pnpm install --lockfile-only` |
+   | pnpm | `overrides` in `pnpm-workspace.yaml` (pnpm 11 ignores `pnpm.overrides` in `package.json`; on older versions use the one the repository already has) | `pnpm install --lockfile-only` |
 
 2. **`accept`**: `first_patched_version` is null and the package is not reachable at runtime, judged by the gate or by evidence in the code. A production-only audit of a manifest with no `dependencies` is not evidence; cite where that manifest's output goes instead (e.g. not in the package's `files`). When the gate reports the advisory and the repository has an allowlist, add it there in the id format the policy summary records, with the reason in a comment beside the entry (new branch and PR). Otherwise there is no entry to add — with `allowlist: none`, or a gate that never sees the advisory — and the dismissal alone records it. Then dismiss the alert:
 
