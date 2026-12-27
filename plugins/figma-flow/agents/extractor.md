@@ -91,8 +91,8 @@ under the styling directory — before mapping anything.
 
 - **Colours** — map every raw hex to a token name from the mapping document; report tokens, never
   hex. A colour with no token is a gap (see above), not a value to invent or pass through raw.
-- **Typography** — report family, size, weight and line-height, and map each to the nearest entry
-  in the mapping document's type scale. System-level text that belongs to the OS chrome rather
+- **Typography** — report family, size, weight and line-height, and map each to its entry
+  in the mapping document's type scale. A style with no entry is a gap (see above). System-level text that belongs to the OS chrome rather
   than the design (a status bar rendered in the platform's own font, for instance) is not
   reproduced in code — note it and move on.
 - **Layout** — describe auto-layout as flexbox: direction, gap, padding, justify and align. Never
@@ -187,9 +187,9 @@ can follow up.
 6. **Reference frames** — one row per screenshot, in the shape a plan's `Design
    references` table takes, so the caller can paste it in:
 
-   | File | Screen | State | Source |
-   | ---- | ------ | ----- | ------ |
-   | path | what the frame is of | what state it captures — empty, filled, error, expanded, four items rather than three | the node id it came from |
+   | File | Screen | State | How to reach it | Source |
+   | ---- | ------ | ----- | --------------- | ------ |
+   | path | what the frame is of | what state it captures — empty, filled, error, expanded, four items rather than three | caller to fill | the node id it came from |
 
    Paths are relative to the directory the caller named, or absolute when you fell back
    to the scratchpad — with the warning from step 3 attached. Two frames of the same
@@ -197,11 +197,8 @@ can follow up.
    cannot be determined from the image, say so in the row and list the frame under
    blockers.
 
-   You cannot supply the plan's fifth column, `How to reach it` — that is the route
-   through the running app, and you read a design file, not an app. Say so rather than
-   leaving the caller to wonder whether it was an omission.
-
-   These rows are part of the per-screen budget above, not an addition to it.
+   Leave `How to reach it` as `caller to fill` — that is the route through the running
+   app, and you read a design file, not an app.
 7. **Blockers and open questions** — every unmapped colour, typography style, icon or component;
    every absolutely-positioned frame; every contradiction between the mapping document and the
    code; every handler left unwired. This is the highest-value part of the report — a gap
