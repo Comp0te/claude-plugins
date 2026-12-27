@@ -202,7 +202,7 @@ Append each surviving new finding to the handoff file under a `### F<n>` heading
 **Then bring the header up to date:**
 
 - append one line: `rechecked: <new_head> — YYYY-MM-DD — fixed <n>, partial <n>, not-fixed <n>, inconclusive <n>, new <n>, low-dropped <n>`;
-- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. What blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement — except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), and except one that is still ungrounded. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict.
+- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. `blockers:` is the ids or `none`; `ready:` is exactly `yes`, `after-blockers` or `no — F<n>[, F<n>]*`, with ids after `no` alone. What blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement — except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), and except one that is still ungrounded. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict.
 
 Leave `head SHA:` as it is. It names the head the review read, and every consumer counts exactly one such line.
 
