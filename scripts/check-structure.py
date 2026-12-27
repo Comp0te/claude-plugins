@@ -109,9 +109,10 @@ def agent_tools(path):
     return None
 
 
-# review-flow agents only report: none may write or spawn, and the verifiers
-# judge from source alone. The reviewers keep Bash for `verified:` evidence.
+# review-flow agents only report: none may spawn, and only the fixer may write.
+# The verifiers judge from source alone. The reviewers keep Bash for `verified:` evidence.
 REVIEW_FLOW_FORBIDDEN = {"Agent", "Task", "Write", "Edit", "NotebookEdit"}
+REVIEW_FLOW_WRITERS = {"finding-fixer": {"Write", "Edit"}}
 REVIEW_FLOW_NO_BASH = {"finding-gate-verifier", "fix-verifier"}
 
 
@@ -123,7 +124,8 @@ def check_agent_tools(problems, paths=None):
         if tools is None:
             problems.append(f"review-flow agent has no tools field, so inherits all: {path.name}")
             continue
-        for tool in sorted(REVIEW_FLOW_FORBIDDEN.intersection(tools)):
+        forbidden = REVIEW_FLOW_FORBIDDEN - REVIEW_FLOW_WRITERS.get(path.stem, set())
+        for tool in sorted(forbidden.intersection(tools)):
             problems.append(f"review-flow agent granted {tool}: {path.name}")
         if path.stem in REVIEW_FLOW_NO_BASH and "Bash" in tools:
             problems.append(f"review-flow verifier granted Bash: {path.name}")

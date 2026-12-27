@@ -60,6 +60,27 @@ class AgentToolsGuardTests(unittest.TestCase):
         self.assertEqual(len(problems), 2)
         self.assertTrue(all("Bash" in p for p in problems))
 
+    FIXER_TOOLS = "tools: Read, Grep, Glob, Bash, Edit, Write\n"
+
+    def test_fixer_may_write_and_edit(self):
+        self.assertEqual(self.problems(self.agent("finding-fixer", self.FIXER_TOOLS)), [])
+
+    def test_fixer_may_not_spawn_or_edit_notebooks(self):
+        path = self.agent("finding-fixer", "tools: Read, Edit, Agent, Task, NotebookEdit\n")
+        problems = self.problems(path)
+        self.assertEqual(len(problems), 3)
+        for tool in ("Agent", "Task", "NotebookEdit"):
+            self.assertTrue(any(f"granted {tool}" in p for p in problems))
+
+    def test_fixer_without_tools_field_fails(self):
+        problems = self.problems(self.agent("finding-fixer", ""))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no tools field", problems[0])
+
+    def test_write_exemption_is_by_exact_name(self):
+        problems = self.problems(self.agent("finding-fixer-2", self.FIXER_TOOLS))
+        self.assertEqual(len(problems), 2)
+
     def test_repository_agents_pass(self):
         self.assertEqual(self.problems(*sorted((ROOT / "plugins/review-flow/agents").glob("*.md"))), [])
 
