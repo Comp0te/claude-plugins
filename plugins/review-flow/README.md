@@ -3,14 +3,17 @@
 Review of a GitHub pull request or the current branch, from both sides. The reviewer commands
 dispatch focused reviewer agents matched to the diff, run the built-in passes in the main loop
 while they work, verify findings against the source, and produce one ranked report in chat; they
-are read-only. `address-review` is the author's side and the one command that edits code and
-pushes. Nothing is posted, committed or pushed without explicit approval of the exact payload.
+are read-only. Two commands edit code: `address-review`, the author's side of a pull request, and
+`review-and-fix`, which also commits locally, without asking first. Nothing is posted or pushed
+without explicit approval of the exact payload.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `/review-flow:branch-review [base-branch]` | Pre-PR review of the current branch. Report-only — never modifies tracked files, never commits or pushes. |
+| `/review-flow:branch-recheck [handoff-file]` | After fixes to a `branch-review` handoff: judges which findings the new code closed, reviews the incremental diff, and updates the handoff. Report-only — never modifies tracked files. |
+| `/review-flow:review-and-fix [base-branch]` | Reviews the current branch, has `finding-fixer` agents fix what the review found and re-checks the fixes: at most two fix passes, each committed locally. Never pushes. With `--auto` it asks nothing. |
 | `/review-flow:pr-review <pr-number\|pr-url>` | Read-only review of a GitHub PR. Never posts anything. |
 | `/review-flow:pr-publish <pr-number>` | Publishes a subset of a `pr-review`'s findings as inline PR comments. Re-verifies every finding against the PR's source, unless an earlier gate already confirmed it or its claim is exactly what a check printed, shows the exact payload, and posts only after approval. |
 | `/review-flow:pr-recheck <pr-number>` | After the PR's author pushes in response to published comments: judges which findings the new commits closed, reviews the incremental diff, and updates the handoff. Separates the author's work from a base branch that moved underneath a stacked PR. Never posts anything. |
@@ -20,6 +23,29 @@ The usual order on a PR is `pr-review` → `pr-publish` → `pr-recheck`. The au
 `address-review`, whose replies `pr-recheck` reads. What the review left
 unposted — pre-existing problems and deferred work — is what
 [`pr-tickets`](../pr-tickets/README.md) turns into Jira issues.
+
+On a branch with no pull request yet, run `branch-review` and then `review-and-fix`, or
+`review-and-fix` alone: a review already written for the current head is reused. The first pass
+fixes every finding the branch introduced, the second only the blockers still open.
+
+## `--auto`: a run nobody is watching
+
+`/review-flow:review-and-fix --auto [base-branch]` asks nothing.
+
+- **What it decides:** wherever the command would ask and there is an option to recommend, it takes
+  that option — a finding that needs a design call, a blocker a fixer deferred, a question from the
+  review or the re-check, and whether to start a fresh review when the branch has moved since an
+  earlier loop (it does).
+- **What it never decides:** a choice that turns on intent neither the code nor the handoff shows,
+  and an option that would leave your machine or change the environment — a push, a pull request,
+  a new dependency, deleting something the run did not create. Such a finding stays deferred. Stops
+  that were never questions, such as a red gate or pending tracked changes, still end the run.
+- **Where it is written:** each decision is recorded before it is acted on, as a `decision:` line
+  carrying `auto:` under the finding, or an `auto-decision:` line in the handoff header. The report
+  is also saved to `.claude/reviews/reports/branch-<slug>-<shortsha>.md`, opening with *Decisions
+  taken for you* and *Left for you*.
+- **How to undo one:** a fix that rests on such a decision has a commit of its own, named on an
+  `auto-fix:` line and in the report. `git revert <sha>` undoes it.
 
 ## Requirements
 
@@ -35,12 +61,18 @@ line on purpose to see whether a test notices, and, in `branch-review` and `pr-r
 test for High and Critical security findings. All of it runs on your machine, with your files, keys
 and tokens.
 
-`pr-review`, `pr-recheck` and `branch-review` therefore check first whose code it is. A branch in
+`pr-review`, `pr-recheck`, `branch-review` and `branch-recheck` therefore check first whose code it
+is. A branch in
 the base repository, your own fork, and a branch with no pull request are trusted. A fork owned by
 anyone else, or one GitHub cannot identify, is read-only until you agree: no gate, tests, probes,
 installs or builds. You are asked once, and only when something could run; no clear yes means no.
 `address-review` edits and tests the code it works on, so it asks before it starts when the pull
 request is someone else's or comes from a fork you do not own, and stops without a clear yes.
+`review-and-fix` is for your own branch only: it refuses any other, without asking for consent.
+
+`review-and-fix` runs the review and the re-check in nested agents, which needs a Claude Code
+version that lets a subagent spawn its own. Where the nested agent stops early, the command runs
+that step in your session instead and says so in its report.
 
 **This is an instruction to the agents, not a sandbox.** They still hold a shell. For code you do
 not trust at all, use an isolated machine.
@@ -85,8 +117,9 @@ descriptions against the diff, within a number of slots that grows with the diff
 - `type-design-analyzer` — new or reshaped types, judged on whether illegal states are
   unrepresentable.
 
-It also ships three helpers the commands dispatch themselves: `finding-gate-verifier`,
-`fix-verifier` and `anchor-resolver`.
+It also ships three read-only helpers the commands dispatch themselves: `finding-gate-verifier`,
+`fix-verifier` and `anchor-resolver`. `finding-fixer` is not a reviewer: `review-and-fix`
+dispatches it to fix findings, and it is the only agent here that edits files.
 
 ### Why it fans out
 

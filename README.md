@@ -78,13 +78,18 @@ claude plugin install ui-verifier-web@compote --scope project
 Commands and skills resolve under their plugin's prefix, and only under it:
 
 ```
-/plan-flow:execute-plan
+/plan-flow:execute-plan    /plan-flow:execute-and-review <path-to-plan.md> [base-branch]
 /review-flow:pr-review     /review-flow:branch-review
 /review-flow:pr-publish    /review-flow:pr-recheck
-/review-flow:address-review
+/review-flow:address-review  /review-flow:branch-recheck
+/review-flow:review-and-fix
 /pr-tickets:jira
 /dependabot-triage:dependabot-triage
 ```
+
+`/plan-flow:execute-and-review` needs `review-flow` for its second half, the review and fixes.
+Without that plugin it says the branch was not reviewed and goes on to verify the running
+application. With `--auto` it starts only on a plan with nothing left to settle.
 
 ## Updating
 
