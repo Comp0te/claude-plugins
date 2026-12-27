@@ -2,6 +2,7 @@
 """PostToolUse hook: warn when a comment block just written busts the working-agreements
 budget. Set PLAN_FLOW_COMMENT_BUDGET=off to silence it without disabling the plugin's hooks."""
 import json, os, re, sys
+from collections import Counter
 
 INLINE, DOC = 2, 4
 HASH = {".py", ".rb", ".sh", ".bash", ".zsh", ".pl", ".r", ".tf"}
@@ -20,13 +21,25 @@ def marker(ext):
 
 
 def written(tool, inp):
-    """Only what this call added — a pre-existing block is not this edit's to answer for."""
+    """The text this call put in the file, context lines included."""
     if tool == "Write":
         return inp.get("content", "")
     if tool == "Edit":
         return inp.get("new_string", "")
     if tool == "MultiEdit":
         return "\n".join(e.get("new_string", "") for e in inp.get("edits", []))
+    return ""
+
+
+def replaced(tool, inp, response):
+    """The text that stood there before. Only the tool response carries it for a Write."""
+    if tool == "Write":
+        original = response.get("originalFile") if isinstance(response, dict) else None
+        return original if isinstance(original, str) else ""
+    if tool == "Edit":
+        return inp.get("old_string", "")
+    if tool == "MultiEdit":
+        return "\n".join(e.get("old_string", "") for e in inp.get("edits", []))
     return ""
 
 
@@ -54,9 +67,14 @@ def line_docstring(ext, opening, following):
 
 def runs(text, ext):
     """(budget, prose lines, opening line) for every own-line comment run in `text`."""
+    return [run[:3] for run in runs_with_text(text, ext)]
+
+
+def runs_with_text(text, ext):
+    """`runs`, each with the run's own lines as a fourth item."""
     mark, lines, i, out = marker(ext), text.splitlines(), 0, []
     while i < len(lines):
-        stripped = lines[i].strip()
+        stripped, start = lines[i].strip(), i
         if ext in SLASH and stripped.startswith("/*"):
             budget, first, n = (DOC if stripped.startswith("/**") else INLINE), stripped, 0
             closed = "*/" in stripped[2:]
@@ -68,14 +86,14 @@ def runs(text, ext):
                     i += 1
                 if i < len(lines):
                     n += 1 if block_prose(lines[i], closing=True) else 0
-            out.append((budget, n, first))
+            out.append((budget, n, first, "\n".join(lines[start:i + 1])))
         elif mark and stripped.startswith(mark):
             opening, n = lines[i], 0
             while i < len(lines) and lines[i].strip().startswith(mark):
                 n += 1 if prose(lines[i], mark) else 0
                 i += 1
             doc = line_docstring(ext, opening, lines[i] if i < len(lines) else "")
-            out.append((DOC if doc else INLINE, n, stripped))
+            out.append((DOC if doc else INLINE, n, stripped, "\n".join(lines[start:i])))
             continue
         i += 1
     return out
@@ -93,8 +111,15 @@ def main():
     ext = os.path.splitext(path)[1].lower()
     if marker(ext) is None:
         return 0
-    text = written(event.get("tool_name", ""), inp)
-    over = [(b, n, first) for b, n, first in runs(text, ext) if n > b]
+    tool = event.get("tool_name", "")
+    before = Counter(run[3] for run in
+                     runs_with_text(replaced(tool, inp, event.get("tool_response")), ext))
+    over = []
+    for budget, n, first, body in runs_with_text(written(tool, inp), ext):
+        if before[body]:
+            before[body] -= 1
+        elif n > budget:
+            over.append((budget, n, first))
     if not over:
         return 0
     report = ["Comment budget exceeded in %s (working agreements: %d lines inline, %d in a "

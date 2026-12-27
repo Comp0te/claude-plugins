@@ -11,9 +11,9 @@ cb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(cb)
 
 
-def fire(tool, inp, env=None):
+def fire(tool, inp, env=None, response=None):
     """Run the hook over one PostToolUse event; return its report lines, or None if silent."""
-    event = json.dumps({"tool_name": tool, "tool_input": inp})
+    event = json.dumps({"tool_name": tool, "tool_input": inp, "tool_response": response})
     out = io.StringIO()
     with mock.patch.dict(os.environ, env or {}, clear=False), \
          mock.patch("sys.stdin", io.StringIO(event)), contextlib.redirect_stdout(out):
@@ -44,6 +44,34 @@ class Marker(unittest.TestCase):
     def test_unknown_extension_has_no_marker(self):
         for ext in (".md", ".json", ".yaml", ".txt", ""):
             self.assertIsNone(cb.marker(ext), ext)
+
+
+class Untouched(unittest.TestCase):
+    """A comment the edit carried as context is not the edit's to answer for."""
+
+    LONG = "\n".join(f"// reason {word} for the constraint" for word in ("one", "two", "three", "four"))
+
+    def edit(self, old, new):
+        return fire("Edit", {"file_path": "a.ts", "old_string": old, "new_string": new})
+
+    def test_edit_beside_an_untouched_long_comment_is_silent(self):
+        self.assertIsNone(self.edit(self.LONG + "\nconst a = 1;", self.LONG + "\nconst a = 2;"))
+
+    def test_reworded_long_comment_still_fires(self):
+        self.assertIsNotNone(self.edit(self.LONG, self.LONG.replace("two", "2")))
+
+    def test_second_copy_of_a_long_comment_fires_once(self):
+        report = self.edit(self.LONG + "\na();", self.LONG + "\na();\n" + self.LONG + "\nb();")
+        self.assertEqual(1, sum(line.startswith("- ") for line in report))
+
+    def test_multiedit_compares_against_every_old_string(self):
+        edits = [{"old_string": self.LONG + "\na();", "new_string": self.LONG + "\nb();"}]
+        self.assertIsNone(fire("MultiEdit", {"file_path": "a.ts", "edits": edits}))
+
+    def test_overwriting_a_file_ignores_comments_it_already_had(self):
+        event = {"file_path": "a.ts", "content": self.LONG + "\nconst a = 2;"}
+        self.assertIsNone(fire("Write", event, response={"originalFile": self.LONG + "\nconst a = 1;"}))
+        self.assertIsNotNone(fire("Write", event, response={"originalFile": None}))
 
 
 class Written(unittest.TestCase):
