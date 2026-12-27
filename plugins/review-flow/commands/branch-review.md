@@ -447,7 +447,7 @@ Tell the writer, verbatim: *the only files you may create or modify are the hand
 Three of them have a fixed grammar:
 
 ```
-check/test gate: <pass | fail> — <the suites and their counts, on one line>
+check/test gate: <pass | fail | not-run> — <the suites and their counts, or why it did not run, on one line>
 blockers: <F<n>[, F<n>]* | none>
 ready: <yes | after-blockers | no — F<n>[, F<n>]*>
 ```
