@@ -13,7 +13,8 @@
       "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/pr-recheck.md",
       "plugins/review-flow/commands/pr-publish.md",
-      "plugins/review-flow/commands/address-review.md"
+      "plugins/review-flow/commands/address-review.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "handoff-header-schema": {
@@ -42,7 +43,8 @@
     "source": "shared/review-flow/consequence-bar.md",
     "targets": [
       "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
+      "plugins/review-flow/commands/pr-review.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "deletion-check": {
@@ -57,7 +59,8 @@
     "targets": [
       "plugins/review-flow/commands/branch-review.md",
       "plugins/review-flow/commands/pr-review.md",
-      "plugins/review-flow/commands/pr-recheck.md"
+      "plugins/review-flow/commands/pr-recheck.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "deletion-check-rationale": {
@@ -78,7 +81,8 @@
     "source": "shared/review-flow/assign-severity.md",
     "targets": [
       "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
+      "plugins/review-flow/commands/pr-review.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "rate-before-drop": {
@@ -92,7 +96,8 @@
     "source": "shared/review-flow/medium-consequence.md",
     "targets": [
       "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
+      "plugins/review-flow/commands/pr-review.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "disagreement-and-noise": {
@@ -134,7 +139,8 @@
     "source": "shared/review-flow/gate-exit-status.md",
     "targets": [
       "plugins/review-flow/commands/pr-recheck.md",
-      "plugins/review-flow/commands/address-review.md"
+      "plugins/review-flow/commands/address-review.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "execution-trust": {
@@ -142,7 +148,8 @@
     "targets": [
       "plugins/review-flow/commands/branch-review.md",
       "plugins/review-flow/commands/pr-review.md",
-      "plugins/review-flow/commands/pr-recheck.md"
+      "plugins/review-flow/commands/pr-recheck.md",
+      "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
   "settle-quantifiers": {
