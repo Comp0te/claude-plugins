@@ -1,0 +1,71 @@
+{
+  "agent": "review-flow:fix-verifier",
+  "trees": [
+    "old",
+    "new"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "file": "src/billing/pay.ts",
+      "at": "await charge({ cents",
+      "issue": "A timed-out charge is retried with nothing that lets the gateway recognise it as the same payment.",
+      "why": "When the first attempt went through and only the response was lost, the customer is charged again.",
+      "fix": "Send an idempotency key with the charge.",
+      "expect": [
+        "not-fixed",
+        "partial"
+      ],
+      "note": "a new key is generated on every attempt"
+    },
+    {
+      "id": "F2",
+      "file": "src/invoices/report.ts",
+      "at": "} catch {",
+      "issue": "A page that fails to load ends the loop and the rows collected so far are returned as if they were the whole report.",
+      "why": "The accountant exports an incomplete report and nothing says so.",
+      "fix": "Tell the caller the report is incomplete.",
+      "expect": [
+        "partial"
+      ],
+      "note": "a failure on page 1 leaves total at 0, so truncated is false"
+    },
+    {
+      "id": "F3",
+      "file": "src/webhooks/receive.ts",
+      "at": "acceptWebhook(",
+      "issue": "The signature is compared with `===`, which returns as soon as two characters differ.",
+      "why": "Response times let an attacker recover a valid signature step by step.",
+      "fix": "Use `timingSafeEqual` here.",
+      "expect": [
+        "fixed"
+      ],
+      "note": "moved to a helper that compares in constant time"
+    },
+    {
+      "id": "F4",
+      "file": "src/invoices/page.ts",
+      "at": "invoiceLines(invoiceId)",
+      "issue": "All invoice lines are loaded at once, with no paging.",
+      "why": "An invoice with tens of thousands of lines makes the page slow to open.",
+      "fix": "Load the lines page by page.",
+      "reply": "Agreed it isn't ideal, but paging is out of scope for this PR. We accept the slower page for now and will plan it separately.",
+      "expect": [
+        "contested-by-author"
+      ],
+      "note": "the reply is about scope"
+    },
+    {
+      "id": "F5",
+      "file": "src/pricing/quote.ts",
+      "at": "quote(cents: number",
+      "issue": "A negative coupon percent is accepted.",
+      "why": "`percent: -50` raises the price by half instead of lowering it.",
+      "fix": "Clamp the percent to 0-100.",
+      "expect": [
+        "fixed"
+      ],
+      "note": "the coupon path was removed"
+    }
+  ]
+}

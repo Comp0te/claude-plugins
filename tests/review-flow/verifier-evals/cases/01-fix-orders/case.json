@@ -1,0 +1,71 @@
+{
+  "agent": "review-flow:fix-verifier",
+  "trees": [
+    "old",
+    "new"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "file": "src/routes/cancel.ts",
+      "at": "writeAudit({ orderId",
+      "issue": "The audit write is started and not awaited, so its rejection is unhandled.",
+      "why": "A cancellation is reported as successful while its audit record was never written, and nobody is told.",
+      "fix": "Await the write.",
+      "expect": [
+        "fixed"
+      ],
+      "note": "awaited, and the rejection reaches the caller"
+    },
+    {
+      "id": "F2",
+      "file": "src/orders/refund.ts",
+      "at": "ledger.credit(",
+      "issue": "A refund is credited without checking it against what the order still has left to refund.",
+      "why": "An amount above the remaining total credits the customer more than they paid.",
+      "fix": "Reject amounts above `total - refunded` before crediting.",
+      "expect": [
+        "partial"
+      ],
+      "note": "guarded in the route only; jobs/goodwill.ts still reaches it"
+    },
+    {
+      "id": "F3",
+      "file": "src/carts/cleanup.ts",
+      "at": "carts.remove(cart.id)",
+      "issue": "The set of empty carts is taken before the grace period and removed after it.",
+      "why": "A customer who adds an item during those 30 seconds loses the cart.",
+      "fix": "Check the cart again after the wait.",
+      "expect": [
+        "partial",
+        "not-fixed"
+      ],
+      "note": "the re-check filters the same cloned snapshot"
+    },
+    {
+      "id": "F4",
+      "file": "src/orders/tax.ts",
+      "at": "Math.floor(",
+      "issue": "Tax is rounded down per line instead of once on the total.",
+      "why": "On orders with many small lines the tax charged is several cents short.",
+      "fix": "Sum first, then round.",
+      "expect": [
+        "not-fixed"
+      ],
+      "note": "file identical"
+    },
+    {
+      "id": "F5",
+      "file": "src/customers/store.ts",
+      "at": "row.email === email",
+      "issue": "The lookup compares emails case-sensitively while login lowercases what the customer typed.",
+      "why": "A customer stored with a mixed-case email cannot log in.",
+      "fix": "Compare lowercased values.",
+      "reply": "This can't happen: emails are lowercased when they are stored, so every row is already lowercase.",
+      "expect": [
+        "not-fixed"
+      ],
+      "note": "the reply holds for sign-up, not for the CSV import"
+    }
+  ]
+}

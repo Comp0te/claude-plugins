@@ -69,7 +69,7 @@ Now read. For each restated claim, read the cited lines **and enough around them
 
 Then verify the objection. **If it survives, the verdict is `CONFIRMED, RATIONALE WRONG` or `FALSE POSITIVE`, never `TRUE POSITIVE`.** A finding reaches `TRUE POSITIVE` only after an attempt to break it failed.
 
-This pass exists because the failure it prevents is invisible without it: a claim that is plausible, well-written, mostly right, and carries one clause the author can refute in a sentence. Skipping it produces confident `TRUE POSITIVE` verdicts on findings that hand the author a free rebuttal — and you will not feel it happening, because everything you read confirmed what you expected. Budget real effort here; if you finish the set quickly, you did pass 3 wrong.
+This pass exists because the failure it prevents is invisible without it: a claim that is plausible, well-written, mostly right, and carries one clause the author can refute in a sentence.
 
 **One objection is cheap enough to run on every finding: does this codebase already do the same thing elsewhere?** Grep for the construct the finding names — the same call without the guard, the same state written without the check — and read the neighbours. Both answers are worth having and they point opposite ways. If a nearby site handles it correctly, the finding is confirmed *and* that site is the fix, already written in this project's idiom. If every site in the repository looks the same as the cited one, the finding may be describing a deliberate convention rather than a defect, and the burden shifts to explaining why this occurrence is wrong when its neighbours are not — which resolves to `FALSE POSITIVE` or `CONFIRMED, RATIONALE WRONG` far more often than to a repository-wide bug.
 

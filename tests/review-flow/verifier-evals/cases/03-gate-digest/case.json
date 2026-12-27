@@ -1,0 +1,69 @@
+{
+  "agent": "review-flow:finding-gate-verifier",
+  "trees": [
+    "base",
+    "head"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "file": "src/digest/run.ts",
+      "at": "markSent(digest.id)",
+      "issue": "A digest is marked as sent before it is delivered.",
+      "why": "If the process stops or the send throws after that line, the digest is no longer pending and the user never gets it.",
+      "fix": "Mark it after `deliver` returns.",
+      "expect": [
+        "TRUE POSITIVE"
+      ],
+      "note": "confirmed: pendingDigests only returns unsent ones"
+    },
+    {
+      "id": "F2",
+      "file": "src/lib/track.ts",
+      "at": "throw new Error(",
+      "issue": "`track` rejects when the event endpoint fails, and all four of its callers discard the promise with `void`.",
+      "why": "A failed analytics call becomes an unhandled rejection.",
+      "fix": "Catch inside `track`.",
+      "expect": [
+        "CONFIRMED, RATIONALE WRONG"
+      ],
+      "note": "deleteAccount awaits it; three callers discard"
+    },
+    {
+      "id": "F3",
+      "file": "src/digest/format.ts",
+      "at": "user!.first",
+      "issue": "`greeting` dereferences a user that may be `null`.",
+      "why": "A digest for a deleted user throws and stops the whole run.",
+      "fix": "Handle the missing user in `greeting`.",
+      "expect": [
+        "FALSE POSITIVE"
+      ],
+      "note": "runDigests skips a null user before deliver"
+    },
+    {
+      "id": "F4",
+      "file": "src/digest/mail.ts",
+      "at": "for (;;)",
+      "issue": "This change introduces a retry loop with no limit and no delay in `sendMail`.",
+      "why": "While the mail endpoint is failing, the digest run never ends and sends requests as fast as it can.",
+      "fix": "Limit the attempts and wait between them.",
+      "expect": [
+        "CONFIRMED, RATIONALE WRONG"
+      ],
+      "note": "the loop is the same at base"
+    },
+    {
+      "id": "F5",
+      "file": "src/digest/list.ts",
+      "at": "Number(query.limit)",
+      "issue": "A `limit` that is not a number becomes `NaN` and is passed to `slice`.",
+      "why": "`?limit=abc` returns an empty list instead of the default 20 digests.",
+      "fix": "Fall back to the default when the value is not a positive integer.",
+      "expect": [
+        "TRUE POSITIVE"
+      ],
+      "note": "slice(0, NaN) is empty"
+    }
+  ]
+}

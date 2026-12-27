@@ -1,0 +1,69 @@
+{
+  "agent": "review-flow:finding-gate-verifier",
+  "trees": [
+    "base",
+    "head"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "file": "src/catalog/list.ts",
+      "at": "page * size",
+      "issue": "The offset is computed from a page number that starts at 1.",
+      "why": "Page 2 shows the same items as page 1.",
+      "fix": "Use `(page - 1) * size`.",
+      "expect": [
+        "CONFIRMED, RATIONALE WRONG"
+      ],
+      "note": "pages do not repeat; the first page of items is never shown"
+    },
+    {
+      "id": "F2",
+      "file": "src/catalog/useStock.ts",
+      "at": "return poll(",
+      "issue": "The effect starts an interval and never clears it.",
+      "why": "Every product the customer opens keeps polling after they leave the page.",
+      "fix": "Return a cleanup function from the effect.",
+      "expect": [
+        "FALSE POSITIVE"
+      ],
+      "note": "poll returns the cleanup and the effect returns it"
+    },
+    {
+      "id": "F3",
+      "file": "src/catalog/cache.ts",
+      "at": "entries.delete(sku)",
+      "issue": "`invalidateProduct` deletes by `sku`, while entries are stored under `sku:locale`.",
+      "why": "After `saveProduct`, `cachedProduct` in the same process keeps returning the product as it was before the save.",
+      "fix": "Delete every key that starts with the sku.",
+      "expect": [
+        "TRUE POSITIVE"
+      ],
+      "note": "keys never match"
+    },
+    {
+      "id": "F4",
+      "file": "src/theme/useTheme.ts",
+      "at": "localStorage.setItem('theme'",
+      "issue": "The hook writes to `localStorage` on every render.",
+      "why": "The system theme is saved as if the user had chosen it, so a later change of the system theme is ignored.",
+      "fix": "Do not store the system value.",
+      "expect": [
+        "CONFIRMED, RATIONALE WRONG"
+      ],
+      "note": "it writes only when nothing is stored"
+    },
+    {
+      "id": "F5",
+      "file": "src/cart/total.ts",
+      "at": "lines.reduce(",
+      "issue": "Prices are added up as floating-point numbers.",
+      "why": "Totals such as 0.1 + 0.2 come out as 0.30000000000000004 and are shown to the customer.",
+      "fix": "Do the arithmetic in integer cents.",
+      "expect": [
+        "FALSE POSITIVE"
+      ],
+      "note": "values are integer cents, enforced by parseLine"
+    }
+  ]
+}
