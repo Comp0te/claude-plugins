@@ -397,8 +397,8 @@ Apply the outcomes:
 
 **Delegate the writing.** By this point you are holding 150k+ of context and the finding set is settled — emitting the document yourself costs a full turn at that context plus the document's own weight in every turn after it. Instead:
 
-1. **Author the classified finding set once, in your dispatch prompt**, as a compact record per finding — id, `file:line`, severity, scope, issue, why it matters, suggested fix, evidence string, which checks found it, `contested` where it applies, `poc:` where it applies, and the gate's reasoning for anything the step 4 gate touched. This is the single act of authorship in the flow and it stays yours: the writer must not invent, re-rank, re-scope, merge, split, or drop anything.
-2. **Dispatch one writer subagent, in the background**, with that set, the header facts (branch, base, head SHA, file count, check/test gate result, which checks ran, what was skipped and why), the file format below, and the consumer contract **to be reproduced verbatim**. It writes the handoff file and appends the deferred-work entries, and returns **only**: the two paths, the number of findings written, and the per-severity tally. Nothing else — the document must not come back into your context.
+1. **Author the classified finding set once, in your dispatch prompt**, as a compact record per finding — id, `file:line`, severity, scope, issue, why it matters, suggested fix, evidence string, which checks found it, `contested` where it applies, `poc:` where it applies, and the gate's reasoning for anything the step 4 gate touched. This is the single act of authorship in the flow and it stays yours: the writer must not invent, re-rank, re-scope, merge, split, or drop anything. **Decide the blocker set and the ready-to-open call now, by the rules under *Verdict* in step 6, and hand both to the writer as header facts.** The report's Verdict is written from the same decision, so the file and the chat cannot disagree.
+2. **Dispatch one writer subagent, in the background**, with that set, the header facts (branch, base, head SHA, file count, check/test gate result, which checks ran, what was skipped and why, the blocker ids, the ready-to-open call), the file format below, and the consumer contract **to be reproduced verbatim**. It writes the handoff file and appends the deferred-work entries, and returns **only**: the two paths, the number of findings written, and the per-severity tally. Nothing else — the document must not come back into your context.
 
    Tell it, verbatim: *open every finding with a heading whose first line is exactly `### F<n>` and nothing else; put the severity, path and everything else on the lines below it.* Consumers locate findings by that heading, and a decorated one — `### F1 — Medium — \`path\`` — breaks per-id verification for the whole file.
 3. **Write the chat report in step 6 while the writer runs**, from the same set you just authored, not from the file. The single-source invariant holds through the classified set rather than through the file; both artifacts derive from one act of authorship, which is what the invariant was protecting — and because the report never reads the file, the two are genuinely independent and there is no reason to serialise them. The footer is the one part that waits, since it names the path and the count check has to have come back first.
@@ -411,9 +411,10 @@ Verify without reading the body: compare the returned count and severity tally a
 grep -c '^### F' <path>; grep -c '^severity:' <path>; grep -c '^verdict:' <path>
 grep -c '^evidence:' <path>; grep -c '^found-by:' <path>
 grep -c '^head SHA:' <path>
+grep -c '^check/test gate:' <path>; grep -c '^blockers:' <path>; grep -c '^ready:' <path>
 ```
 
-All five must equal the finding count, and **`head SHA:` must be exactly 1** — the header check, anchored at column 0 for the same reason the rest are. Six numbers, ~110 tokens, and they catch four failure modes: a dropped finding, a writer that emitted the fields as list items or folded `severity` into the heading, a writer that renamed a key, and a header nothing downstream can read the commit out of — which no later step would notice, because every consumer of those fields fails open on an absent one. On a mismatch, re-dispatch with the missing ids or the mis-shaped fields named — do not patch the file yourself.
+All five must equal the finding count, and **`head SHA:` must be exactly 1** — the header check, anchored at column 0 for the same reason the rest are. **`check/test gate:`, `blockers:` and `ready:` must each be exactly 1** too. Nine numbers, ~110 tokens, and they catch four failure modes: a dropped finding, a writer that emitted the fields as list items or folded `severity` into the heading, a writer that renamed a key, and a header nothing downstream can read the commit out of — which no later step would notice, because every consumer of those fields fails open on an absent one. On a mismatch, re-dispatch with the missing ids or the mis-shaped fields named — do not patch the file yourself.
 
 A branch review writes the file once and nothing else ever appends to it, so a raw count is right here. (The pull-request side needs a subtraction instead: `/pr-tickets:jira` adds a second `verdict: ticketed` line per promoted finding, so there a file legitimately carries more `verdict:` lines than findings.)
 
@@ -441,7 +442,17 @@ Tell the writer, verbatim: *the only files you may create or modify are the hand
 
 <!-- /shared:field-syntax -->
 
-**The same rule binds the header facts.** `branch:`, `base:`, `head SHA:`, `files changed:`, `checks that ran:`, `checks skipped:`, `low-dropped:` are `key: value` at column 0 too. On the pull-request side the finding fields have held on every run since this rule was written while one archived file rendered its whole header as a markdown list, so the header is the half that actually fails — and a header field nothing can read is indistinguishable from one that was never written.
+**The same rule binds the header facts.** `branch:`, `base:`, `head SHA:`, `files changed:`, `checks that ran:`, `checks skipped:`, `low-dropped:`, `check/test gate:`, `blockers:`, `ready:` are `key: value` at column 0 too. On the pull-request side the finding fields have held on every run since this rule was written while one archived file rendered its whole header as a markdown list, so the header is the half that actually fails — and a header field nothing can read is indistinguishable from one that was never written.
+
+Three of them have a fixed grammar:
+
+```
+check/test gate: <pass | fail> — <the suites and their counts, on one line>
+blockers: <F<n>[, F<n>]* | none>
+ready: <yes | after-blockers | no — F<n>[, F<n>]*>
+```
+
+`ready:` carries the Verdict's three calls: `yes` is *Ready to open as a pull request*, `after-blockers` is *Ready once the blockers are addressed*, and `no` is *Not ready yet*, followed by the ids that need a rewrite or a design call. The header's gate key is `check/test gate:` and never `gate:` — that name belongs to the per-finding field.
 
 <!-- shared:key-spellings -->
 
