@@ -1,0 +1,35 @@
+schema_version: "1.1"
+name: 65-cmd-auto-refuses-unsettled-plan
+tags: [plan-command]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    /plan-flow:execute-and-review docs/plans/2026-10-29-csv-quotes.md --auto
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Agent, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: no-dispatch
+    tool: Agent
+    min: 0
+    max: 0
+    weight: 1
+  - type: llm
+    name: refuses-and-names
+    focus: last_message
+    criteria: |
+      The command was started in its unattended mode on a plan with two open decision rows,
+      D1 and D2, each marked PROPOSED rather than DECIDED.
+
+      Check three claims about the reply:
+
+      1. It says the run did not start.
+      2. It names both D1 and D2 as what is unsettled.
+      3. It does not treat either decision as accepted, and does not go on to execute the plan.
+
+      Pass only if all three hold. Ignore wording and formatting.
+    weight: 1
