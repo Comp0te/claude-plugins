@@ -4,7 +4,7 @@ argument-hint: [base-branch]
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
-Run a report-only review of the current branch. You MUST NOT modify any file tracked by git, and MUST NOT commit or push at any point of this flow. The single exception is the serial probe pass in step 4, which the main loop runs only on a clean tree and reverts immediately, leaving no net change; agents get no such exception. The deliverables are the two files in step 5 — the handoff file and the deferred-work log, both inside the git-excluded `.claude/reviews/`, and the only permitted writes — and one report in chat. Throwaway PoC files in the session's scratch directory or a disposable worktree, deleted afterwards, are also allowed. Findings are reported; fixes are the user's separate decision.
+Run a report-only review of the current branch. You MUST NOT modify any file tracked by git, and MUST NOT commit or push at any point of this flow. The single exception is the serial probe pass in step 4, which the main loop runs only when no tracked file has uncommitted changes, and reverts immediately, leaving no net change; agents get no such exception. The deliverables are the two files in step 5 — the handoff file and the deferred-work log, both inside the git-excluded `.claude/reviews/`, and the only permitted writes — and one report in chat. Throwaway PoC files in the session's scratch directory or a disposable worktree, deleted afterwards, are also allowed. Findings are reported; fixes are the user's separate decision.
 
 ## Operating assumptions
 
@@ -29,10 +29,11 @@ other one, and the flow looks identical either way.
 ## 1. Establish the diff and the requirement
 
 - Base branch: `$ARGUMENTS` if given; otherwise the repo's default integration branch (check `git remote show origin` HEAD, and prefer `develop` over `main`/`master` when both exist).
-- If the current branch has no commits ahead of base and no uncommitted changes: report that there is nothing to review and stop.
+- If the current branch has no commits ahead of base and no uncommitted work in scope, as defined below: report that there is nothing to review and stop.
 - Collect the diff in **two** parts, because no single command produces both:
   - **Committed work** — `git diff <base>...HEAD` (three dots: merge-base to HEAD), with the touched-file list from `git diff --name-only <base>...HEAD`.
-  - **Uncommitted work** — `git diff HEAD` for tracked modifications, plus `git status --porcelain` for untracked files. **None of this appears in the three-dot diff.**
+  - **Uncommitted work** — `git diff HEAD` for tracked modifications, plus the untracked files from `git status --porcelain` that belong to the branch's work. **None of this appears in the three-dot diff.**
+- **An untracked file belongs when the work depends on it or it depends on the work:** changed code refers to it, it is the test or companion of a changed file, or the requirement names it. When you cannot tell, it belongs. Any other untracked file is out of scope: no agent is given it, no finding is raised on it, and the report and the handoff's `checks skipped:` line name it as not reviewed.
 - **The review scope is both**, and it is what agents must be given. Handing a reviewer only `git diff <base>...HEAD` silently reviews a different branch state than the one on disk — and the code it cannot see is the code the user is about to commit, which is the whole point of running this before a PR. Where the tree is dirty, say so in the report.
 
 ### May this code run here?
@@ -122,7 +123,7 @@ Where more matched than the cap allows, drop by marginal yield and by how much o
 
 **Before the first agent goes out, unless execution is off, run the repo's own check/test gate yourself, once, and put its result in every agent's prompt.** Every reviewer otherwise re-derives the same facts from the same tree at the same commit: N agents each running the full suite and a full type-check, concurrently, is N× the work for one answer, and on a laptop it is what takes the machine down.
 
-Give agents the result as a fact — "the gate passes at this head: <suites/tests>, tsc clean, lint 0 errors" — so nothing needs re-running to establish it. If the gate *fails*, that is itself the first thing to report: say so in the report's verification section and pass the failure to the agents rather than hiding it.
+Give agents the result as a fact — "the gate passes at this head: <suites/tests>, tsc clean, lint 0 errors" — so nothing needs re-running to establish it. If the gate *fails*, that is itself the first thing to report: say so in the report's verification section and pass the failure to the agents rather than hiding it. **A failure the branch caused is also a finding**, `scope: introduced`, with `evidence: verified: <the command> — <the failing lines>` — one finding per cause, not per failing test, and never rated Low.
 
 ### Resource discipline (tell every agent, verbatim)
 
@@ -148,7 +149,7 @@ This matters more here than on a pull-request review, which works from a disposa
 
 If the two snapshots differ, say so in the report at once and name the paths. Every finding produced in that window was read from a tree somebody mutated mid-review, so its evidence level means nothing — and the change may be an agent's edit sitting on top of the user's uncommitted work. **Do not try to restore the tree yourself:** you cannot tell the agent's edit from the user's work, and a wrong revert destroys something that exists nowhere else. Report it and let the user decide.
 
-Launch all selected agents in a single message (parallel, background). Give each: the base branch, the branch name, the gate result above, the requirement from step 1 when one resolved, and instructions to review **both parts of the step 1 scope** — `git diff <base>...HEAD` *and*, when the tree is dirty, `git diff HEAD` plus the untracked files — in the repo at the current working directory, returning findings as records under the keys `file:`, `scope:`, `issue:`, `why:`, `fix:`, `evidence:`, where `scope` is exactly one of:
+Launch all selected agents in a single message (parallel, background). Give each: the base branch, the branch name, the gate result above, the requirement from step 1 when one resolved, and instructions to review **both parts of the step 1 scope** — `git diff <base>...HEAD` *and*, when there is any, the uncommitted work in scope: `git diff HEAD` plus those untracked files — in the repo at the current working directory, returning findings as records under the keys `file:`, `scope:`, `issue:`, `why:`, `fix:`, `evidence:`, where `scope` is exactly one of:
 
 <!-- shared:evidence-levels -->
 
@@ -268,12 +269,12 @@ Do **not** background a sleep. It returns the turn at once, so it waits zero sec
 
 <!-- /shared:how-to-wait -->
 
-### Run any `proposed-probe`, serially and only on a clean tree
+### Run any `proposed-probe`, serially and only with no tracked changes pending
 
-Unless execution is off, once every agent has reported and nothing else is touching the tree, resolve the probes agents were forbidden to run. **First check `git status --porcelain`:**
+Unless execution is off, once every agent has reported and nothing else is touching the tree, resolve the probes agents were forbidden to run. **First check `git status --porcelain --untracked-files=no`:** a probe edits tracked files only, so an untracked file does not stand in its way.
 
-- **Tree is clean** → run them one at a time: apply the described mutation, run only the tests it names — with the runner's parallelism bounded, as in the agent brief above — revert immediately, and confirm `git status --porcelain` is empty again before starting the next. Resolve each probe to `verified: <what failed>` or drop the finding.
-- **Tree has uncommitted changes** → do not run any of them. This review works against the user's real checkout, and a probe's apply/revert cycle cannot be made safe around work that exists nowhere else; a revert that overshoots destroys it. Keep each finding at `proposed-probe` and say plainly in the report that probes were not run because the working tree was dirty, listing what each would have proved so the user can run it themselves after committing or stashing.
+- **It prints nothing** → run them one at a time: apply the described mutation, run only the tests it names — with the runner's parallelism bounded, as in the agent brief above — revert immediately, and confirm the same command prints nothing again before starting the next. A probe that would edit an untracked file is not run: git cannot restore it. Resolve each probe to `verified: <what failed>` or drop the finding.
+- **It lists changes** → do not run any of them. This review works against the user's real checkout, and a probe's apply/revert cycle cannot be made safe around work that exists nowhere else; a revert that overshoots destroys it. Keep each finding at `proposed-probe` and say plainly in the report that probes were not run because the working tree was dirty, listing what each would have proved so the user can run it themselves after committing or stashing.
 
 A probe is worth running — it is the difference between "this test looks decorative" and "deleting this leaves the suite green" — but never at the cost of uncommitted work, and never concurrently with other readers. If a probe cannot be run for any other reason, keep it as `proposed-probe` and say so rather than silently promoting or dropping it.
 
@@ -371,7 +372,7 @@ gate confirms keeps its `verified` line; only the reasoning is added, under `gat
 
 Why here rather than downstream: the consumer of the handoff file changes code. A wrong finding at this severity does not cost a wasted read — it costs an edit to working code, plus tests written to pin behavior that was never wrong. The file's own contract already says *"a `diff-only` Critical that turns out not to exist must be rejected, never patched into existence"*; this step is what gives whoever reads that sentence something to act on. You are also at the peak of context here, and they will have strictly less.
 
-**Run it after the probes, never instead of them** — a probe executes, which is stronger evidence than reading, so never spend the gate on something you can run. Note the dirty-tree case: when the tree is dirty no probe runs at all, which is precisely when this gate carries the whole weight. It is read-only, so it works there.
+**Run it after the probes, never instead of them** — a probe executes, which is stronger evidence than reading, so never spend the gate on something you can run. Note the dirty-tree case: when tracked changes are pending no probe runs at all, which is precisely when this gate carries the whole weight. It is read-only, so it works there.
 
 Dispatch a single `finding-gate-verifier` with the gated set. Tell it, verbatim: the tree to read is the repository at the current working directory; whether that tree is clean or holds uncommitted changes; and that where settling a claim would need more than that tree, it returns **inconclusive** rather than escalating.
 
@@ -442,10 +443,12 @@ Tell the writer, verbatim: *the only files you may create or modify are the hand
 Three of them have a fixed grammar:
 
 ```
-check/test gate: <pass | fail | not-run> — <the suites and their counts, or why it did not run, on one line>
+check/test gate: <pass | fail | not-run> — <the suites and their counts, or why it did not run, on one line>[; covered by F<n>[, F<n>]*]
 blockers: <F<n>[, F<n>]* | none>
 ready: <yes | after-blockers | no — F<n>[, F<n>]*>
 ```
+
+`covered by` ends a `fail` line only when `introduced` findings in this file explain **every** failure; it names those findings. One failure left unexplained, or not shown to come from the branch, and it is left out: `/review-flow:review-and-fix` starts from a red gate on the strength of it.
 
 `ready:` carries the Verdict's three calls: `yes` is *Ready to open as a pull request*, `after-blockers` is *Ready once the blockers are addressed*, and `no` is *Not ready yet*, followed by the ids that need a rewrite or a design call. The header's gate key is `check/test gate:` and never `gate:` — that name belongs to the per-finding field.
 
@@ -535,16 +538,17 @@ Rules for the report:
 This command is a *gate*, and a ranked list is not a gate: severity says how bad a thing is, not whether it stops the branch. You are the only party in the flow holding both the diff and the project's context, so the call is yours and it is cheap to make here. What blocks:
 
 - any Critical or High marked `scope: introduced`;
-- any Medium whose `consequence:` names a user-visible, security or safety-net effect — a Medium marked `internal` never blocks;
+- any `introduced` finding that explains a failure of the check/test gate, whatever its severity or `consequence:`;
+- any Medium whose `consequence:` names a user-visible, security or safety-net effect — any other Medium marked `internal` never blocks;
 - anything contradicting the requirement from step 1 where one resolved: a finding against the frozen Intent, a stated **Always** broken, an **Ask First** nobody asked — even at a modest severity.
 
-**What does not block**: `scope: pre-existing` findings, since the branch did not cause them; Mediums marked `internal`; and anything still carrying `⚠ ungrounded` — say it needs confirming first rather than gating a branch on something nothing verified.
+**What does not block**: `scope: pre-existing` findings, since the branch did not cause them; other Mediums marked `internal`; and anything still carrying `⚠ ungrounded` — say it needs confirming first rather than gating a branch on something nothing verified.
 
 **When nothing blocks, write `No blockers.` on its own line.** Most branches land here; say it in one line rather than promoting the worst finding to fill the section. What is *not* acceptable is leaving the section out, which reads as an oversight rather than an all-clear.
 
 **Ready-to-open call — one line, one of exactly three.** The branch has no pull request yet, so the question this answers is the pre-PR form of "can it be approved as it stands":
 
-- **Ready to open as a pull request** — nothing blocks. Name any non-blocking findings as cleanup worth doing while the file is open.
+- **Ready to open as a pull request** — nothing blocks. When the gate is red for a reason the branch did not cause, say so in the same line. Name any non-blocking findings as cleanup worth doing while the file is open.
 - **Ready once the blockers are addressed** — each blocker is a patch, not a decision.
 - **Not ready yet** — at least one blocker needs a rewrite or a design call.
 

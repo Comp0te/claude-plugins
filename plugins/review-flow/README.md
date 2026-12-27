@@ -28,6 +28,12 @@ On a branch with no pull request yet, run `branch-review` and then `review-and-f
 `review-and-fix` alone: a review already written for the current head is reused. The first pass
 fixes every finding the branch introduced, the second only the blockers still open.
 
+- **Failing tests:** when the review explains every failure, those findings are fixed first. An
+  unexplained failure stops the run.
+- **Commit messages** describe the code change only. Which findings a commit closed is recorded in
+  the handoff file.
+- **Untracked files** unrelated to the branch are not reviewed. The report names them.
+
 ## `--auto`: a run nobody is watching
 
 `/review-flow:review-and-fix --auto [base-branch]` asks nothing.
@@ -39,7 +45,8 @@ fixes every finding the branch introduced, the second only the blockers still op
 - **What it never decides:** a choice that turns on intent neither the code nor the handoff shows,
   and an option that would leave your machine or change the environment — a push, a pull request,
   a new dependency, deleting something the run did not create. Such a finding stays deferred. Stops
-  that were never questions, such as a red gate or pending tracked changes, still end the run.
+  that were never questions, such as an unexplained red gate or pending tracked changes, still end
+  the run.
 - **Where it is written:** each decision is recorded before it is acted on, as a `decision:` line
   carrying `auto:` under the finding, or an `auto-decision:` line in the handoff header. The report
   is also saved to `.claude/reviews/reports/branch-<slug>-<shortsha>.md`, opening with *Decisions

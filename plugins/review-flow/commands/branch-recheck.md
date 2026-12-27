@@ -31,9 +31,9 @@ other one, and the flow looks identical either way.
 - **The handoff:** `$ARGUMENTS` if given. Otherwise the newest `.claude/reviews/branch-<slug>-*.md` of the current branch that is not a `-deferred.md` file, `<slug>` being the branch name with `/` replaced by `-`. None found → say so, name `/review-flow:branch-review`, and stop.
 - **`old_head`:** the SHA on the last `rechecked:` line of the header, or the `head SHA:` value when there is none.
 - **`new_head`:** `git rev-parse HEAD`.
-- **Nothing to do:** `old_head` equals `new_head` and `git status --porcelain` is empty → report that nothing changed since the last round, and stop.
+- **Nothing to do:** `old_head` equals `new_head`, no tracked file has changed, and no untracked file is in scope → report that nothing changed since the last round, and stop.
 - **History rewritten:** `git merge-base --is-ancestor <old_head> HEAD` fails → the branch was rebased or reset and the increment has no seam. Stop, and say that a fresh `/review-flow:branch-review` is needed.
-- **The increment:** `git diff <old_head>` — no dots, so it runs from the earlier head to the working tree and takes in committed and uncommitted changes alike — plus the untracked files from `git status --porcelain`. Where the tree is dirty, say so in the report.
+- **The increment:** `git diff <old_head>` — no dots, so it runs from the earlier head to the working tree and takes in committed and uncommitted changes alike — plus the untracked files from `git status --porcelain` that belong to the branch's work: changed code refers to them, they are the test or companion of a changed file, the requirement names them, or you cannot tell. Any other untracked file is out of scope and is only named in the report. Where the tree is dirty, say so in the report.
 
 ### May this code run here?
 
@@ -156,7 +156,7 @@ Tell every reviewer this as well, verbatim:
 
 > Do not modify, delete or revert any git-tracked file, even temporarily. A probe you describe will not be executed in this run: it stays `proposed-probe` and the finding is reported as ungrounded, so where a finding can be settled by reading, settle it by reading.
 
-The runnable path is the repository at the current working directory when the tree is clean and execution is on; otherwise `none`.
+The runnable path is the repository at the current working directory when no tracked file has uncommitted changes and execution is on; otherwise `none`.
 
 Snapshot `git status --porcelain` before dispatching and again once everyone has reported. If the two differ, name the paths in the report: every verdict in that window was read from a tree somebody changed.
 
@@ -175,7 +175,7 @@ recheck: inconclusive @ <new_head, short> — <what was left open>
 
 Where the verdict is anything but `fixed`, **empty the finding's `verdict:` line.** The claim that it was fixed did not hold, and a `verdict: fixed` left standing is the one error here that takes a finding off everybody's list.
 
-**Re-run an executed check only where it can run.** A finding carrying `evidence: verified: <check>` that the verifier calls `fixed` is re-run at the new head, one at a time, when the tree is clean and execution is on. Otherwise end its `recheck:` line with `read, not executed`.
+**Re-run an executed check only where it can run.** A finding carrying `evidence: verified: <check>` that the verifier calls `fixed` is re-run at the new head, one at a time, when no tracked file has uncommitted changes and execution is on. Otherwise end its `recheck:` line with `read, not executed`.
 
 **New findings** from the reviewers are classified as `/review-flow:branch-review` classifies them.
 

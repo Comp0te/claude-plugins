@@ -46,7 +46,7 @@ other one, and the flow looks identical either way.
 
 ### Find where the run stands
 
-Work this out from the handoff file and `git log`, before the first dispatch and again whenever this conversation was compacted or resumed — never from memory of the run. Take the newest `.claude/reviews/branch-<slug>-*.md` of the current branch that is not a `-deferred.md` file, `<slug>` being the branch name with `/` replaced by `-`, and read its header. The first row that matches decides:
+Work this out from the handoff file and `git log`, before the first dispatch and again whenever this conversation was compacted or resumed — never from memory of the run. Tracked changes pending on such a re-read are a pass cut short: go on from what the diff and the fixers' reports show is done, and dispatch no finding twice. Where that cannot be told, stop and report. Take the newest `.claude/reviews/branch-<slug>-*.md` of the current branch that is not a `-deferred.md` file, `<slug>` being the branch name with `/` replaced by `-`, and read its header. The first row that matches decides:
 
 | What the header shows | Where the run is |
 | --- | --- |
@@ -56,7 +56,7 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 | the last `fix-pass:` or `auto-fix:` line names `HEAD` | section 4 |
 | `fix-pass:` or `auto-fix:` lines, and `HEAD` is none of the above | stop and ask whether to start a fresh review: the branch has moved since that loop |
 
-**A reused review stops where a fresh one would.** Before section 2 takes a handoff that already existed, read `check/test gate:` and `ready:` from its header. `fail` stops the run, as `GATE: fail` does in section 1. `no` is handled as `READY: no` is there, for each id it names whose `verdict:` is empty and which has no `decision:` line. A header without these lines stops nothing.
+**A reused review stops where a fresh one would.** Before section 2 takes a handoff that already existed, read `check/test gate:` and `ready:` from its header. `fail` is handled as `GATE: fail` is in section 1, but only when the second row matched: after a fix pass that line describes the head that was reviewed, not this one. `no` is handled as `READY: no` is there, for each id it names whose `verdict:` is empty and which has no `decision:` line. A header without these lines stops nothing.
 
 ### How to ask
 
@@ -72,7 +72,7 @@ A stop that is not a decision — pending tracked changes, a red gate, a changed
 
 `--auto` is for a run nobody is watching. Every point in this command that would ask becomes one of the two things below, and a stop that was never a question stays the stop it was.
 
-**A decision that has a recommendation is taken.** Form the question exactly as *How to ask* says — the options, the recommended one, its reason — then take the recommended option instead of asking. This covers every decision the command asks for: a `NEEDS-DECISION` finding, a blocker a fixer deferred, a question on a nested agent's `QUESTIONS:` line, and whether to start a fresh review when the branch has moved since an earlier loop — start one.
+**A decision that has a recommendation is taken.** Form the question exactly as *How to ask* says — the options, the recommended one, its reason — then take the recommended option instead of asking. This covers every decision the command asks for: a `NEEDS-DECISION` finding, a blocker a fixer deferred, a question on a nested agent's `QUESTIONS:` line, and whether to start a fresh review when the branch has moved since an earlier loop — start one. The exception is a finding that a red gate's `covered by` names: when it needs a decision, no option is taken and no `decision:` line is written, and the run stops as section 3 says.
 
 **Where nothing can be recommended, nothing is taken.** When the choice turns on intent that neither the code nor the handoff shows, or the recommended option would leave the machine or change the environment — a push, a pull request, a new dependency, deleting something this run did not create — write `verdict: deferred — needs the user: <the question>` on the finding and go on without it. A recommendation invented to keep the run moving is worse than a finding left open.
 
@@ -93,7 +93,7 @@ That commit is what makes the decision reversible: undoing it is one `git revert
 
 A defective diff or a red gate on such a fix is handled as in section 3: it goes back to the fixer once, and a second one stops the run. After the last of these commits, go to section 4 even when the pass itself was empty or changed no code.
 
-**A stop ends the run.** Pending tracked changes, a detached `HEAD`, a branch that is not the user's own, a gate that is red before any fix or still red after its one re-dispatch, a changed tree, a second defective diff, a commit that failed for anything but signing: the report's first line says what stopped the run.
+**A stop ends the run.** Pending tracked changes, a detached `HEAD`, a branch that is not the user's own, a gate that is red before any fix with a failure no finding covers, or whose covering finding needs a decision, a gate still red after its one re-dispatch, a changed tree, a second defective diff, a commit that failed for anything but signing: the report's first line says what stopped the run.
 
 **The report is also written to disk**, at `.claude/reviews/reports/branch-<slug>-<shortsha>.md` — the handoff's file name, one directory down, where nothing that reads handoffs will take it for one. A run stopped before a handoff exists uses the short SHA of `HEAD`, and `detached` as the slug where there is no branch. Before writing, confirm git ignores the directory: if `git check-ignore -q .claude/reviews/` fails, append `.claude/reviews/` to `.git/info/exclude`, never to a tracked `.gitignore`. It opens with two sections, before anything section 6 lists:
 
@@ -120,7 +120,7 @@ Dispatch **one** general-purpose agent, in the background, with this brief and n
 > BLOCKERS: F<n>[, F<n>]* | none
 > NEEDS-DECISION: F<n>[, F<n>]* | none
 > TALLY: critical <n>, high <n>, medium <n>, low-dropped <n>
-> GATE: pass | fail — <clause>
+> GATE: pass | fail — <clause>[; covered by F<n>[, F<n>]*]
 > TREE: unchanged | changed — <paths>
 > NOT-RUN: <check — reason>[; <check — reason>]* | none
 > QUESTIONS: <question — recommended: <answer>, <why>>[; <question — recommended: <answer>, <why>>]* | none
@@ -133,7 +133,8 @@ While it runs, do nothing to the tree. Its completion arrives on its own: do not
 When it returns:
 
 - **It stopped early, or returned no `HANDOFF:` path** → run `/review-flow:branch-review` in this session instead, and say in the final report that the review ran here, and why.
-- **`GATE: fail`** → stop and report it. A branch that does not pass its own checks is not ready for fixes on top.
+- **`GATE: fail` with `covered by`** → go on. The review already explains every failure, and section 3 fixes those findings before any other.
+- **`GATE: fail` without it** → stop and report it. Fixes on top of a failure nobody has explained cannot be told apart from what broke it.
 - **`TREE: changed`** → stop and report the paths. Do not restore anything yourself.
 - **`READY: no`** → stop before any fix. Show the user each `NEEDS-DECISION` finding — id, `file:line`, the consequence — and ask what they want done with it. An answer that settles it without a code change is written on that finding's `verdict:` line as `deferred — <their call>`. An answer that chooses a fix is written directly under its `verdict:` line as `decision: <their call>`, where the fixer reads it. Then continue.
 - **`QUESTIONS:` is anything but `none`** → put each question to the user now, before the next step, with the agent's recommended answer as the recommended option. What the agent skipped for want of an answer is not done, and the report must not read as if it were.
@@ -151,7 +152,7 @@ grep -n '^### F\|^file:\|^severity:\|^scope:\|^consequence:\|^verdict:\|^recheck
 - **Pass 2** takes only the ids on the `blockers:` line that have an empty `verdict:`: what the re-check found still open, and anything blocking that it found new.
 - **Never in a pass:** a `scope: pre-existing` finding, which stays in the deferred-work log; a finding whose `verdict:` is `dropped`, `rejected` or `deferred`; a finding still waiting on the user's decision.
 
-A pass with nothing in it → section 6.
+A pass with nothing in it → section 6, except where section 3's rule on covering findings stops the run.
 
 ## 3. Fix pass
 
@@ -161,11 +162,15 @@ A pass with nothing in it → section 6.
 
 1. the handoff path and the group's finding ids;
 2. the files that the other groups running now hold;
-3. the gate's state at this head, as a fact.
+3. the gate's state at this head, as a fact — on a run resumed after a fix pass it is green, since a pass is committed only then.
+
+**A red gate is repaired first.** When pass 1 starts from a gate that failed with `covered by`, dispatch only the findings it names, grouped by file, with the failing output as the gate's state — for a reused review, from those findings' `evidence:` lines. Review their diff as below, then run the full gate. Green → dispatch the rest of the pass; it all goes into the pass's one commit. Red → the rule for a red gate after a fix pass, below, applies here.
+
+**A covering finding that is `rejected` or `deferred`, before or after that dispatch, stops the run** unless the gate is green. Record only the `rejected` and `deferred` verdicts, and leave any changes uncommitted: a `fixed` is never recorded without its commit. The report says what the finding needs, and that an answer goes into the handoff as `decision: <their call>` under an emptied `verdict:` line, where the next run takes it. Where changes were left in the tree, it adds that stashing them keeps this handoff in use, while committing them makes the next run start a fresh review that does not read it.
 
 Never restate a finding or the fixer's rules: it reads its findings from the file and carries its own contract. **On pass 2, run the fixers on a more capable model** when your tooling lets you choose one.
 
-**When the fixers return, review the diff, not the tree.** `git diff`, plus the untracked files that were not in section 0's list, is the review surface. A defect is any of: a change outside the paths the report lists; a test weakened, skipped or deleted; a `fixed` with neither a test nor a stated reason for having none; a change for a finding that was not in the dispatch. Re-dispatch that group once, naming the defect. A second defective return stops the run, with the changes left in the tree, uncommitted, for the user.
+**When the fixers return, review the diff, not the tree.** `git diff`, plus every untracked file that is new since section 0's list or named in a fixer's report, is the review surface. A defect is any of: a change outside the paths the reports of this pass list; a test weakened, skipped or deleted; a `fixed` with neither a test nor a stated reason for having none; a change for a finding that was not dispatched in this pass. Re-dispatch that group once, naming the defect. A second defective return stops the run, with the changes left in the tree, uncommitted, for the user.
 
 **Run the repository's full gate once, after the last group returns.**
 
@@ -189,13 +194,13 @@ A gate that is red for a reason other than an environment artifact is the result
 
 <!-- /shared:gate-exit-status -->
 
-After a fix pass, a red gate goes back once, with the failing output, to the group whose files the failure names. Still red → stop, leave the changes uncommitted, and report.
+After a fix pass, a red gate goes back once, with the failing output, to the group whose files the failure names or whose change caused it. Still red → stop, leave the changes uncommitted, and report.
 
 **Record the verdicts.** Write each fixer's verdict on its finding's `verdict:` line — `fixed`, `rejected — <why>` or `deferred — <why>` — editing that line in place. One `verdict:` line per finding, always.
 
 **A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
 
-**Otherwise commit the pass — one commit, local.** Stage the exact paths from the fixers' reports, never `git add -A`. The subject says what changed in the code's own terms, in the repository's commit style; the body lists the finding ids with one clause each. Then append one line to the handoff header:
+**Otherwise commit the pass — one commit, local.** Stage the exact paths from the fixers' reports, never `git add -A`. A file that was already untracked before the run is committed whole, so the final report names it. Subject and body say what changed in the code's own terms, in the repository's commit style. **No finding ids, and no mention of a review or of an AI tool**, in this commit or in an `auto-fix:` one: the handoff is not in the repository, so an id there points at nothing. Which findings a commit closed is recorded here instead, as one line appended to the handoff header:
 
 ```
 fix-pass: <n> @ <full commit sha> — F<n>[, F<n>]*
@@ -244,7 +249,7 @@ One closing report:
 - **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred on the user's call, or decided by the user and not applied.
 - **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
 - **What was not**: findings rejected or deferred that do not block; new findings the re-check raised that no pass took; the number of `pre-existing` findings, with the deferred-work log's path.
-- **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent.
+- **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent. Name every untracked file that tracked code depends on: the gate passed with it on disk, and the branch does not contain it.
 - **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
 - **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.
 - **Unsigned commits**, by short SHA, with the offer to re-sign them with `git rebase --exec 'git commit --amend --no-edit -S' <parent of the first>` — saying that this rewrites those commits. Re-sign only when the user says so.
