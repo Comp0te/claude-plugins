@@ -1,0 +1,221 @@
+---
+description: Review the current branch, fix what the review found and re-check the fixes — up to two fix passes, each committed locally. The review runs in a nested agent, so only its verdict reaches this session. Never pushes.
+argument-hint: [base-branch]
+---
+<!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
+
+Take the current branch from finished to reviewed, fixed and re-checked. You drive the loop from this session: a nested agent runs the review and hands back a verdict, fixers change the code, you run the gate and commit, and a second nested agent re-checks. **This command edits code and commits locally. It never pushes, never opens a pull request, and never amends or rebases.**
+
+The findings stay on disk, in the handoff file. What reaches this session is the verdict and the blocker list. Keep it that way: do not read the handoff's bodies in bulk, and do not paste one agent's report into another's dispatch.
+
+## Operating assumptions
+
+<!-- shared:operating-assumptions -->
+
+This flow assumes nothing about the session's configuration beyond the tools it names. Two
+things it would otherwise inherit from a personal setup are stated here instead, because a
+rule that lives outside this file is enforced on one machine and silently absent on every
+other one, and the flow looks identical either way.
+
+- **Dispatching the agents this flow names is part of running it.** Do not ask for
+  confirmation before each one, and do not substitute doing the work inline to avoid the
+  dispatch — the whole point of a separate reviewer is that it reads the code without this
+  session's framing.
+- **A check that was not run is reported as not run.** Never write "verified", "passing" or
+  "confirmed" for something you did not execute and whose output you cannot quote. Where a
+  step was skipped, say so and say why. A confident summary of an unrun check is the one
+  failure this flow cannot detect in itself.
+
+<!-- /shared:operating-assumptions -->
+
+## 0. Before anything runs
+
+- **No tracked change may be pending.** `git status --porcelain --untracked-files=no` prints anything → stop and ask the user to commit or stash. The loop commits each fix pass, and pending work would be read as part of a fix. Untracked files are left alone: keep the list `git status --porcelain` prints now, so that a file a fixer creates can be told from one that was already there.
+- **A detached `HEAD` stops the run.** Fix commits need a branch to land on.
+- **This is for the user's own branch.** Run
+
+  ```bash
+  gh pr view --json isCrossRepository,headRepositoryOwner \
+    | python3 "${CLAUDE_PLUGIN_ROOT}/scripts/execution-trust.py" --viewer "$(gh api user -q .login)"
+  ```
+
+  When `gh` answers that there is no pull request, or no remote, the branch is the user's own. Any verdict other than `trusted` stops the run: this command executes and edits the branch's code, and it does not ask for consent to do that to someone else's.
+- **Record `start_head`** for the final report: `git rev-parse HEAD`, or the handoff's `head SHA:` when this run picks up a loop that already has a `fix-pass:` line.
+
+### Find where the run stands
+
+Work this out from the handoff file and `git log`, before the first dispatch and again whenever this conversation was compacted or resumed — never from memory of the run. Take the newest `.claude/reviews/branch-<slug>-*.md` of the current branch that is not a `-deferred.md` file, `<slug>` being the branch name with `/` replaced by `-`, and read its header. The first row that matches decides:
+
+| What the header shows | Where the run is |
+| --- | --- |
+| no file; or no `fix-pass:` line and a `head SHA:` that is not `HEAD` | section 1 |
+| no `fix-pass:` line, and `head SHA:` is `HEAD` | section 2 — a review of this exact head already exists, and it is not paid for twice |
+| the last `rechecked:` line names `HEAD` | section 5 |
+| the last `fix-pass:` line names `HEAD` | section 4 |
+| `fix-pass:` lines, and `HEAD` is none of the above | stop and ask whether to start a fresh review: the branch has moved since that loop |
+
+**A reused review stops where a fresh one would.** Before section 2 takes a handoff that already existed, read `check/test gate:` and `ready:` from its header. `fail` stops the run, as `GATE: fail` does in section 1. `no` is handled as `READY: no` is there, for each id it names whose `verdict:` is empty and which has no `decision:` line. A header without these lines stops nothing.
+
+### How to ask
+
+**Every decision this command puts to the user is asked the same way.** Use the session's interactive question tool where it has one; otherwise send a plain message of the same shape.
+
+- **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at.
+- **Two to four concrete options, the recommended one first and marked as recommended,** with one line on why. For a finding, read that one finding's record in the handoff to form it — the suggested fix, the evidence, what the fixer said it needs. A question with no recommendation hands back the judgement the user started this command to get.
+- **Questions that are ready at the same moment go out together,** never one per turn.
+
+A stop that is not a decision — pending tracked changes, a red gate, a changed tree — is reported, not asked.
+
+## 1. Review, in a nested agent
+
+Dispatch **one** general-purpose agent, in the background, with this brief and nothing else:
+
+> You are running a pre-PR review of the repository at `<absolute path>` from inside a subagent. Invoke the skill `review-flow:branch-review` with the argument `<base branch, or none>` and follow it exactly as written. You are the "main loop" it refers to, and dispatching the agents it names is part of the job.
+>
+> Four things differ from what the command says:
+>
+> - **You cannot ask the user anything.** Where the command would ask, take the path it gives for no answer and put the question on the `QUESTIONS:` line of your return, as you would have asked it, with the answer you would recommend and why.
+> - **Write no chat report.** The handoff file and the deferred-work log are written as the command says. Your final message is the return below and nothing else.
+> - **Waiting.** Make a wait the only tool call of its turn. An agent's report arriving cuts the wait short: that is the wake-up, not a failure. A call cancelled by an arriving report is simply issued again.
+> - **Stop early** if you have no Agent tool, or if dispatching an agent the command names fails. Say which, and do not do the reviewers' work yourself.
+>
+> Return exactly these lines, then one line per blocker — id, `file:line`, the consequence in a clause:
+>
+> ```
+> READY: yes | after-blockers | no
+> BLOCKERS: F<n>[, F<n>]* | none
+> NEEDS-DECISION: F<n>[, F<n>]* | none
+> TALLY: critical <n>, high <n>, medium <n>, low-dropped <n>
+> GATE: pass | fail — <clause>
+> TREE: unchanged | changed — <paths>
+> NOT-RUN: <check — reason>[; <check — reason>]* | none
+> QUESTIONS: <question — recommended: <answer>, <why>>[; <question — recommended: <answer>, <why>>]* | none
+> HANDOFF: <absolute path>
+> DEFERRED-LOG: <absolute path> | none
+> ```
+
+While it runs, do nothing to the tree. Its completion arrives on its own: do not poll for it, and do not open its transcript.
+
+When it returns:
+
+- **It stopped early, or returned no `HANDOFF:` path** → run `/review-flow:branch-review` in this session instead, and say in the final report that the review ran here, and why.
+- **`GATE: fail`** → stop and report it. A branch that does not pass its own checks is not ready for fixes on top.
+- **`TREE: changed`** → stop and report the paths. Do not restore anything yourself.
+- **`READY: no`** → stop before any fix. Show the user each `NEEDS-DECISION` finding — id, `file:line`, the consequence — and ask what they want done with it. An answer that settles it without a code change is written on that finding's `verdict:` line as `deferred — <their call>`. An answer that chooses a fix is written directly under its `verdict:` line as `decision: <their call>`, where the fixer reads it. Then continue.
+- **`QUESTIONS:` is anything but `none`** → put each question to the user now, before the next step, with the agent's recommended answer as the recommended option. What the agent skipped for want of an answer is not done, and the report must not read as if it were.
+- **Check the file against the return:** `grep '^blockers:' <handoff>` lists the ids that were returned. Where the two differ, the file wins, and the final report says so.
+
+## 2. Choose what this pass fixes
+
+Build the index from the file, without reading the bodies:
+
+```bash
+grep -n '^### F\|^file:\|^severity:\|^scope:\|^consequence:\|^verdict:\|^recheck:' <handoff>
+```
+
+- **Pass 1** takes every finding with `scope: introduced` and an empty `verdict:` — the blockers, and the findings that do not block as well. A cleanup made while the file is open costs less than the same cleanup as its own change later.
+- **Pass 2** takes only the ids on the `blockers:` line that have an empty `verdict:`: what the re-check found still open, and anything blocking that it found new.
+- **Never in a pass:** a `scope: pre-existing` finding, which stays in the deferred-work log; a finding whose `verdict:` is `dropped`, `rejected` or `deferred`; a finding still waiting on the user's decision.
+
+A pass with nothing in it → section 6.
+
+## 3. Fix pass
+
+**Group the findings by file.** Findings that cite the same file form one group, and groups with no file in common may run at the same time. A group of more than eight findings is split, and its parts run one after another.
+
+**Dispatch one `finding-fixer` per group — the groups that share no file, in one message.** A dispatch carries exactly this:
+
+1. the handoff path and the group's finding ids;
+2. the files that the other groups running now hold;
+3. the gate's state at this head, as a fact.
+
+Never restate a finding or the fixer's rules: it reads its findings from the file and carries its own contract. **On pass 2, run the fixers on a more capable model** when your tooling lets you choose one.
+
+**When the fixers return, review the diff, not the tree.** `git diff`, plus the untracked files that were not in section 0's list, is the review surface. A defect is any of: a change outside the paths the report lists; a test weakened, skipped or deleted; a `fixed` with neither a test nor a stated reason for having none; a change for a finding that was not in the dispatch. Re-dispatch that group once, naming the defect. A second defective return stops the run, with the changes left in the tree, uncommitted, for the user.
+
+**Run the repository's full gate once, after the last group returns.**
+
+<!-- shared:gate-exit-status -->
+
+**Capture the gate's real exit status.** If you pipe its output through `tail` or `head` to keep the transcript short, the status you see belongs to the pager, not to the gate — a suite that crashed will report success. Do not rely on remembering this. Run it in this shape:
+
+```bash
+set -o pipefail
+<the repo's own check/test gate command> 2>&1 | tee <scratch>/gate.log | tail -40
+echo "GATE EXIT=$?"
+```
+
+`tee` keeps the whole log, so when a sub-step fails you can read *which* one without re-running the suite; `pipefail` is what makes `$?` the gate's own status rather than the pager's, since without it a pipeline reports only its last command and `tail` always succeeds.
+
+**Use `$?` with `pipefail`, never `${PIPESTATUS[0]}`.** `PIPESTATUS` is a bash array, and the shell running this may be zsh, where it is simply unset: the line prints `GATE EXIT=` — an empty string, which reads as "nothing to see" rather than as a broken check. Lowercasing it is not the repair either, because zsh's `pipestatus` is 1-indexed, so `${pipestatus[0]}` is empty too and `${pipestatus[1]}` is the value bash calls `[0]`. `pipefail` plus `$?` is identical in both shells and preserves the exact code — measured: a sub-step exiting 2 reports 2, not 1.
+
+The stakes are the reason this is spelled out: the block exists to stop a crashed suite from being read as a pass, and an empty `GATE EXIT=` is the same failure wearing the check's own clothes. If you split the gate into its sub-steps — which is what an environment artifact of the kind below can force — every one of them needs its own `set -o pipefail` and its own `$?` read *immediately* after the pipeline, before any other command overwrites it. A step whose only evidence is *empty output* is reported as "no diagnostics printed", never as "exit 0" — and a step whose exit status came back empty is reported as "status not captured", never as green.
+
+If the gate is red for a reason that is not an environment artifact, stop and ask: verdicts about code that does not build are verdicts about nothing. Environment artifacts — a test runner that needs a flag to start, stale or missing dependencies, a missing native module — are things you can name and re-run past, using that second result. A failure you have merely decided to be relaxed about is not one.
+
+<!-- /shared:gate-exit-status -->
+
+After a fix pass, this replaces the block's *stop and ask*: a red gate goes back once, with the failing output, to the group whose files the failure names. Still red → stop, leave the changes uncommitted, and report.
+
+**Record the verdicts.** Write each fixer's verdict on its finding's `verdict:` line — `fixed`, `rejected — <why>` or `deferred — <why>` — editing that line in place. One `verdict:` line per finding, always.
+
+**A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
+
+**Otherwise commit the pass — one commit, local.** Stage the exact paths from the fixers' reports, never `git add -A`. The subject says what changed in the code's own terms, in the repository's commit style; the body lists the finding ids with one clause each. Then append one line to the handoff header:
+
+```
+fix-pass: <n> @ <full commit sha> — F<n>[, F<n>]*
+```
+
+If the commit fails because it could not be signed — its output names gpg, `ssh-keygen -Y sign`, 1Password, or a failure to sign — retry that one commit with `git -c commit.gpgsign=false commit` and go on. Keep its short SHA for the final report. Never change git config to get past it, and never retry unsigned for any other failure: a hook or a rejected message is a stop.
+
+**A blocker a fixer deferred goes to the user at once, not to the final report.** As soon as the pass is committed and section 4's re-check is dispatched — the question does not wait for it — show each finding on the `blockers:` line that came back `deferred`: id, `file:line`, the consequence, and what the fixer says it needs. Ask what they want done with it. **Write the answer to the handoff only once the re-check has returned:** until then that agent is editing the same file.
+
+- **They settle it without a code change** → the reason on its `verdict:` line becomes their call: `deferred — <their call>`.
+- **They choose a fix** → empty its `verdict:` line and write `decision: <their call>` directly under it. The next pass takes it, and the fixer reads the decision from the file.
+- **After pass 2** the question is still asked and the answer recorded, and the report says it was not applied: there is no third pass.
+
+Ask about a finding once. A second `deferred` on the same finding goes to the report.
+
+## 4. Re-check, in a nested agent
+
+Dispatch one general-purpose agent, in the background, with the brief from section 1 changed in three places: it is re-checking fixes rather than running a review; the skill is `review-flow:branch-recheck`, with the handoff path as its argument; and it is told the gate result you just got at this head, as a fact that is not to be established again. A run resumed here has no such result: run the full gate first, in the shape section 3 gives, and stop if it is red. It returns:
+
+```
+RECHECKED: <n>  FIXED: <n>  PARTIAL: <n>  NOT-FIXED: <n>  INCONCLUSIVE: <n>
+NEW: <n>  LOW-DROPPED: <n>
+READY: yes | after-blockers | no
+BLOCKERS: F<n>[, F<n>]* | none
+NEEDS-DECISION: F<n>[, F<n>]* | none
+TREE: unchanged | changed — <paths>
+NOT-RUN: <check — reason>[; <check — reason>]* | none
+QUESTIONS: <question — recommended: <answer>, <why>>[; <question — recommended: <answer>, <why>>]* | none
+HANDOFF: <absolute path>
+```
+
+Handle the return as in section 1, with one difference: an agent that stopped early is replaced by running `/review-flow:branch-recheck` in this session.
+
+## 5. Another pass, or the end
+
+Decide this once the user has answered whatever section 3 put to them and the answers are in the handoff. Count the `fix-pass:` lines in the header.
+
+- **No blocker with an empty `verdict:`** → section 6.
+- **One pass done, and blockers with an empty `verdict:`** → section 2, pass 2.
+- **Two passes done** → section 6, whatever is left. **There is no third pass.** A finding two fixes could not close is no longer a patch, and each further round costs more than the one before while reviewing less.
+
+## 6. Report
+
+One closing report:
+
+- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred on the user's call, or decided by the user and not applied.
+- **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
+- **What was not**: findings rejected or deferred that do not block; new findings the re-check raised that no pass took; the number of `pre-existing` findings, with the deferred-work log's path.
+- **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent.
+- **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
+- **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.
+- **Unsigned commits**, by short SHA, with the offer to re-sign them with `git rebase --exec 'git commit --amend --no-edit -S' <parent of the first>` — saying that this rewrites those commits. Re-sign only when the user says so.
+- The handoff path, then a fence with the command the user may want next, offered only once a pull request exists for the branch:
+
+  ```
+  /review-flow:pr-review <N>
+  ```

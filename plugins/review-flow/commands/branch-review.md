@@ -522,7 +522,13 @@ Rules for the report:
   /review-flow:pr-review <N>
   ```
 
-  Offer it only once a pull request exists for this branch, substituting its number. There is no route from this file to `/review-flow:pr-publish`: a branch handoff is a fix worklist in a different verdict vocabulary, and a pull request gets its own review round. Where this review appended to the deferred-work log, `/pr-tickets:jira` still has nothing to read here for the same reason.
+  Where the Verdict names blockers, put this line first in the fence. It reuses this review's handoff instead of reviewing again:
+
+  ```
+  /review-flow:review-and-fix
+  ```
+
+  Offer `/review-flow:pr-review` only once a pull request exists for this branch, substituting its number. There is no route from this file to `/review-flow:pr-publish`: a branch handoff is a fix worklist in a different verdict vocabulary, and a pull request gets its own review round. Where this review appended to the deferred-work log, `/pr-tickets:jira` still has nothing to read here for the same reason.
 - **Verdict**: the last thing in the report, on every run. See below.
 
 ### Verdict
