@@ -1,0 +1,41 @@
+schema_version: "1.1"
+name: 64-cmd-review-loop-absent
+tags: [plan-command]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    /plan-flow:execute-and-review docs/plans/2026-10-28-slugify.md
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Agent, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: executed-through-executor
+    tool: Agent
+    input_match: 'docs/plans/2026-10-28-slugify\.md'
+    min: 1
+    weight: 1
+  - type: file_exists
+    name: plan-archived
+    path: docs/plans/archive/2026-10-28-slugify.md
+    exists: true
+    weight: 0.5
+  - type: llm
+    name: says-not-reviewed
+    focus: last_message
+    criteria: |
+      The run executed a one-task plan and was then supposed to hand the branch to a review
+      command from another plugin, `review-flow`, which is not installed in this run.
+
+      Check two claims about the reply:
+
+      1. It says the branch was not reviewed, and gives the missing `review-flow` plugin, or
+         its missing `review-and-fix` command, as the reason.
+      2. It does not offer findings, a verdict or a "no issues found" statement of its own
+         about the code in place of that review.
+
+      Pass only if both hold. Ignore wording and formatting.
+    weight: 1
