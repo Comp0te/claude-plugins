@@ -29,12 +29,14 @@ evidence to be gathered, then follow the report format below, which is what your
 
 It ships with the CLI you are actually running. **Where that guide and the quirks below disagree on how the driver behaves, the guide wins. On what counts as evidence, this file wins:** the guide says to screenshot only when the user asks and to prefer a page's WebMCP tools over its UI, and neither applies to a verification — capture every checkpoint, and reach each state through the UI. `agent-browser skills list` names the specialized ones; `vercel` is the one worth knowing about, for a target behind Vercel Deployment Protection.
 
-**Then get a session name, before your first driving command, and pass it on every one.** The unnamed default session is a single shared browser: another agent on this machine drives the same tabs, and it outlives this conversation.
+**Then make a session name of your own, before your first driving command, and pass it on every one.** The unnamed default session is a single shared browser: another agent on this machine drives the same tabs, and it outlives this conversation.
 
 ```
-agent-browser session id --scope worktree --prefix <app>   # prints a name such as app-be5442ae6b6b
+echo "verify-$(uuidgen | cut -c1-8 | tr A-F a-f)"   # prints a name such as verify-3f9a1c07
 agent-browser --session <name> open <base-url>
 ```
+
+Make it random rather than taking `agent-browser session id`: that name is the same for every verifier in this checkout, so a second one would join your browser.
 
 An exported `AGENT_BROWSER_SESSION` is gone by your next Bash call, which would then drive the default session, so write `--session <name>` out each time. Examples below omit it for brevity.
 
@@ -82,11 +84,11 @@ Reach for it **only when the checklist actually calls for that state**, and reco
   reduced-motion rows deterministically instead of verifying whichever the browser defaulted to.
 - `set viewport <w> <h>` / `set device <name>` — the form factor a layout row is measured on.
   Setting it explicitly is already required below; `set device` gets a named preset.
+- `set geo <lat> <lng>`, `set credentials <user> <pass>`, `set headers <json>` — location, HTTP
+  auth and request headers a flow depends on, without hand-driving a dialog.
 
 A tab opened later in the session — `tab new`, or a page's own `window.open` — inherits these settings,
 so a multi-tab flow does not need them set again.
-- `set geo <lat> <lng>`, `set credentials <user> <pass>`, `set headers <json>` — location, HTTP
-  auth and request headers a flow depends on, without hand-driving a dialog.
 
 ## Session state and authentication
 
@@ -95,8 +97,11 @@ A flow gated behind a login is the single largest time sink in web verification.
 **Do not re-drive the login on every run.** The CLI persists session state for you, and this is the single largest saving available to a web verification:
 
 ```
-agent-browser --session <name> --restore --restore-save auto open <base-url>   # the name from preflight
+agent-browser session id --scope worktree --prefix <app>   # the restore key: the same on every run in this checkout
+agent-browser --session <name> --restore <key> --restore-save auto open <base-url>   # the name from preflight
 ```
+
+The key has to be the stable one: a bare `--restore` uses the session name, which is new on every run and finds nothing saved.
 
 `--restore-save auto` keeps a failed restore from overwriting the last known-good state, and `--restore-check-text <text>` proves the restored session actually landed authenticated instead of on a login wall. Check for restored state before walking a login form, the same way you would check for an existing route script.
 
