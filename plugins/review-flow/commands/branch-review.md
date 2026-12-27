@@ -112,7 +112,7 @@ From the list of agent types available in this session, select every reviewer-st
 
 Where more matched than the cap allows, drop by marginal yield and by how much of the trigger the diff actually satisfies: an agent whose subject appears in one file of thirty is a wasted dispatch, and you can tell which those are before sending them. **Say in the report which matched agents you dropped and why** — a silently trimmed roster reads as full coverage. The security-focused reviewer and the test-coverage reviewer are never the ones dropped.
 
-**Issue every dispatch in one message.** Compose all the briefs, then send the agent calls together as parallel tool uses in a single turn — never one call per turn. A brief runs to six or eight thousand characters, so each turn spent emitting one costs twenty to thirty seconds of pure wall clock before the *next* agent has started, and the whole fan-out is waiting on the last one. Measured on two real reviews, the gap between the first agent's dispatch and the fifth's was **99 and 141 seconds**, all of it the flow standing still. Nothing is gained by staggering them: the agents share nothing, the roster is already decided, and this is the one place in the command where parallelism is free.
+**Issue every dispatch in one message.** Compose all the briefs, then send the agent calls together as parallel tool uses in a single turn — never one call per turn. A brief runs to six or eight thousand characters, so each turn spent emitting one delays the *next* agent, and the whole fan-out is waiting on the last one. Nothing is gained by staggering them: the agents share nothing, the roster is already decided, and this is the one place in the command where parallelism is free.
 
 <!-- /shared:roster -->
 
@@ -120,7 +120,7 @@ Where more matched than the cap allows, drop by marginal yield and by how much o
 
 ### Run the gate once, before dispatching
 
-**Before the first agent goes out, unless execution is off, run the repo's own check/test gate yourself, once, and put its result in every agent's prompt.** Every reviewer otherwise re-derives the same facts from the same tree at the same commit: N agents each running the full suite and a full type-check, concurrently, is N× the work for one answer, and on a laptop it is what takes the machine down. Measured on a 10-core/16 GB machine, seven agents doing this drove peak load to 2.7× the core count and node RSS to 8 GB.
+**Before the first agent goes out, unless execution is off, run the repo's own check/test gate yourself, once, and put its result in every agent's prompt.** Every reviewer otherwise re-derives the same facts from the same tree at the same commit: N agents each running the full suite and a full type-check, concurrently, is N× the work for one answer, and on a laptop it is what takes the machine down.
 
 Give agents the result as a fact — "the gate passes at this head: <suites/tests>, tsc clean, lint 0 errors" — so nothing needs re-running to establish it. If the gate *fails*, that is itself the first thing to report: say so in the report's verification section and pass the failure to the agents rather than hiding it.
 
@@ -451,9 +451,9 @@ ready: <yes | after-blockers | no — F<n>[, F<n>]*>
 
 <!-- shared:key-spellings -->
 
-**Pin the key spellings too, and give the writer the list above literally.** Naming a field in prose — "which checks found it", "why it matters" — leaves the writer to invent the key, and it will invent a different one on a different run: the archive here carries `found by:` in three files and `found-by:` in two, for the same field, written by the same instruction. That field is the one input to the roster and model-tier decision, and a rename nothing declares makes every measurement across rounds incomparable while every consumer keeps failing open on the absent key. `found-by:` is the spelling; `why:` and `fix:` are the spellings for the two long-named fields.
+**Pin the key spellings too, and give the writer the list above literally.** Naming a field in prose — "which checks found it", "why it matters" — leaves the writer to invent the key, and it will invent a different one on a different run. `found-by:` is the one input to the roster and model-tier decision, and a rename nothing declares makes every measurement across rounds incomparable while every consumer keeps failing open on the absent key. `found-by:` is the spelling; `why:` and `fix:` are the spellings for the two long-named fields.
 
-**Pin `found-by:`'s *value* too, not just its key: `found-by: <agent>[, <agent>]*` — agent names, comma-separated, and nothing else.** No semicolons, no parentheticals, no "independently confirmed by", no trailing "— 2 checks". Measured across six reviews and 90 findings: 20 lines separated with commas, 17 with semicolons, and 11 carried free prose, so the one field the roster and model-tier decision rests on could not be counted by `grep` at all and had to be normalised by hand. Anything worth saying beyond the list of names belongs in `contested:`, which exists for exactly that and is already read by every consumer. A key whose value has no grammar is only half pinned.
+**Pin `found-by:`'s *value* too, not just its key: `found-by: <agent>[, <agent>]*` — agent names, comma-separated, and nothing else.** No semicolons, no parentheticals, no "independently confirmed by", no trailing "— 2 checks". Mixed separators or free prose make the one field the roster and model-tier decision rests on impossible to count with `grep`. Anything worth saying beyond the list of names belongs in `contested:`, which exists for exactly that and is already read by every consumer. A key whose value has no grammar is only half pinned.
 
 <!-- /shared:key-spellings -->
 
