@@ -130,7 +130,7 @@ Concretely reportable:
 - a `for`/`while` loop over a collection of unbounded size inside a render, an `onScroll` handler, or a gesture callback
 - `require()` of a large JSON asset at module scope — parsed during startup, charged directly to TTI
 
-Fix shape: move off the render path (`useMemo` keyed on the actual data — the one memoization that *is* a defect fix, because the work is provably re-executed), move to a native module/worklet, or defer with `InteractionManager.runAfterInteractions`.
+Fix shape: move off the render path (`useMemo` keyed on the actual data — the one memoization that *is* a defect fix, because the work is provably re-executed), move to a native module/worklet, or split it and defer the pieces with `requestIdleCallback` (`InteractionManager` is deprecated).
 
 ## 3. List configuration
 
@@ -155,14 +155,14 @@ rg -n 'FlatList|SectionList|ScrollView|FlashList' src
 ## 4. Animation on the JS thread
 
 ```bash
-rg -n 'Animated\.|useNativeDriver|runOnJS|useAnimatedStyle|onScroll' src
+rg -n 'Animated\.|useNativeDriver|runOnJS|scheduleOnRN|useAnimatedStyle|onScroll' src
 ```
 
 **`Animated.timing/spring/decay` without `useNativeDriver: true`** where only `transform` and `opacity` animate. Invariant: the driver defaults to `false`; every frame is computed in JS and crosses to native, so the animation stutters whenever the JS thread is busy. `useNativeDriver` is **not** available for layout props (`width`, `height`, `top/left`, `flex`) — if the animation targets those, this is not a finding.
 
 **`onScroll` handler calling `setState` per event.** Invariant: scroll fires many times per second; each `setState` is a full render pass on the thread that also drives the scroll. Fix: `Animated.event([...], { useNativeDriver: true })`, or Reanimated's `useAnimatedScrollHandler`.
 
-**Reanimated — `runOnJS` inside `useAnimatedStyle` or a per-frame handler.** Invariant: each call schedules a hop to the JS thread; per-frame it reintroduces exactly the dependency the worklet exists to avoid.
+**Reanimated — `runOnJS`, or `scheduleOnRN` in Reanimated 4, inside `useAnimatedStyle` or a per-frame handler.** Invariant: each call schedules a hop to the JS thread; per-frame it reintroduces exactly the dependency the worklet exists to avoid.
 
 **Reanimated — `useAnimatedStyle` derived from React state rather than a shared value.** The animation then advances only when React re-renders. Fix: `useSharedValue` + `withTiming`.
 
