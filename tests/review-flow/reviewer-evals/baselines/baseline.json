@@ -127,11 +127,11 @@
       "fp_mean": 0.0
     },
     "10-count-claims/clean": {
-      "runs": 3,
+      "runs": 10,
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 1.3333333333333333
+      "fp_mean": 3.2
     }
   },
   "recorded": "2026-12-27"
