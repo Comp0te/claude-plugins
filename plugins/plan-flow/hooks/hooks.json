@@ -54,8 +54,5 @@
         ]
       }
     ]
-  },
-  "modules": [
-    "./progress/register.tsx"
-  ]
+  }
 }

@@ -4,14 +4,5 @@
   "description": "Write implementation plans with an immutable intent, a tested edge-case matrix and an annotated code map, then execute them task by task against that frozen contract, in a context scoped to one task at a time.",
   "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
   "license": "MIT",
-  "keywords": ["planning", "spec-driven", "implementation-plan", "code-review", "design-to-code"],
-  "userConfig": {
-    "progressBar": {
-      "type": "string",
-      "title": "Plan progress bar",
-      "description": "on shows a progress bar above the prompt while a plan is being executed, hidden as soon as every task is committed; off turns the bar and its observation off.",
-      "default": "on",
-      "options": ["on", "off"]
-    }
-  }
+  "keywords": ["planning", "spec-driven", "implementation-plan", "code-review", "design-to-code"]
 }
