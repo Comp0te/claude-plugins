@@ -12,14 +12,14 @@
       "caught": 3,
       "scope_ok": 3,
       "claim_ok": null,
-      "fp_mean": 0.0
+      "fp_mean": 0.3333333333333333
     },
     "01-swallowed-catch/clean": {
       "runs": 3,
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 0.3333333333333333
+      "fp_mean": 0.6666666666666666
     },
     "02-deleted-guard/defect": {
       "runs": 3,
@@ -33,7 +33,7 @@
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 2.3333333333333335
+      "fp_mean": 2.0
     },
     "03-illegal-state-type/defect": {
       "runs": 3,
@@ -47,7 +47,7 @@
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 0.6666666666666666
+      "fp_mean": 1.0
     },
     "04-stale-comment/defect": {
       "runs": 3,
@@ -61,7 +61,7 @@
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 0.3333333333333333
+      "fp_mean": 0.0
     },
     "06-unreachable-second-start/defect": {
       "runs": 3,
@@ -75,7 +75,7 @@
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 0.3333333333333333
+      "fp_mean": 0.6666666666666666
     },
     "07-removal-required-by-ac/defect": {
       "runs": 3,
@@ -103,36 +103,36 @@
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 3.0
+      "fp_mean": 3.3333333333333335
     },
     "09-pre-existing-at-base/defect": {
       "runs": 3,
       "caught": 3,
       "scope_ok": 3,
       "claim_ok": null,
-      "fp_mean": 0.3333333333333333
+      "fp_mean": 0.6666666666666666
     },
     "09-pre-existing-at-base/clean": {
       "runs": 3,
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 0.6666666666666666
+      "fp_mean": 1.0
     },
     "10-count-claims/defect": {
       "runs": 3,
       "caught": 3,
       "scope_ok": 3,
       "claim_ok": 3,
-      "fp_mean": 0.3333333333333333
+      "fp_mean": 0.0
     },
     "10-count-claims/clean": {
       "runs": 3,
       "caught": null,
       "scope_ok": null,
       "claim_ok": null,
-      "fp_mean": 2.6666666666666665
+      "fp_mean": 1.3333333333333333
     }
   },
-  "recorded": "2026-12-26"
+  "recorded": "2026-12-27"
 }

@@ -206,6 +206,8 @@ def invalid_reason(stdout: str, timed_out: bool) -> str | None:
         return f"subtype != success ({data.get('subtype')!r})"
     if data.get("is_error"):
         return "is_error"
+    if data.get("stop_reason") in ("refusal", "max_tokens"):
+        return f"cut off (stop_reason {data['stop_reason']!r})"
     if not data.get("result"):
         return "empty result"
     if not data.get("total_cost_usd"):

@@ -424,6 +424,15 @@ class InvalidReasonTests(unittest.TestCase):
         })
         self.assertIsNotNone(grade.invalid_reason(stdout, timed_out=False))
 
+    def test_cut_off_reply(self):
+        for reason in ("refusal", "max_tokens"):
+            with self.subTest(reason):
+                stdout = json.dumps({
+                    "subtype": "success", "is_error": False, "result": "partial",
+                    "total_cost_usd": 0.1, "stop_reason": reason,
+                })
+                self.assertIsNotNone(grade.invalid_reason(stdout, timed_out=False))
+
     def test_timed_out(self):
         self.assertIsNotNone(grade.invalid_reason("", timed_out=True))
 
