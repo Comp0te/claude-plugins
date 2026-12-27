@@ -4,7 +4,7 @@ argument-hint: <pr-number>
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
-Re-check the pull request `$ARGUMENTS` against the review already recorded for it. You MUST NOT post comments, reviews, replies, thread resolutions, or approvals to GitHub, and MUST NOT modify any file tracked by git. The only files you may write are `.claude/reviews/pr-<N>-findings.md` and `.claude/reviews/pr-<N>-deferred.md` in the main repository root, plus scratch directories outside the repository. The deliverables are that updated handoff and one report in chat.
+Re-check the pull request `$ARGUMENTS` against the review already recorded for it. You MUST NOT post comments, reviews, replies, thread resolutions, or approvals to GitHub, and MUST NOT modify any file tracked by git. The only files you may write are `pr-<N>-findings.md`, `pr-<N>-deferred.md` and `pr-<N>-archive.md` in `.claude/reviews/` of the main repository root, plus scratch directories outside the repository. The deliverables are that updated handoff and one report in chat.
 
 One exception, and only one: re-running a recorded probe may need a temporary worktree, which writes a `.git/worktrees` entry (section 3). It is removed at the end of the flow. Everything else in this command reads.
 
@@ -151,7 +151,7 @@ Check the size first — `git ls-tree -r --name-only <new_head> | wc -l`. Under 
 
 **Take it from CI first.** The author has just pushed, so the project's workflow is running or has run the same command on this exact commit — and a re-check is where a local re-run hurts most, because the whole point of the command is a fast turn on a two-to-five file follow-up. In order:
 
-1. `gh pr checks <N>` — read the runs and their conclusions, and confirm they belong to `new_head` (`gh pr view <N> --json statusCheckRollup` carries the SHA). A tick on the *previous* head is worth nothing here: that commit is the one under re-check precisely because it changed.
+1. `gh pr checks <N>` — read the runs and their conclusions, and confirm they belong to `new_head` (`gh pr view <N> --json headRefOid,statusCheckRollup` returns the head and its runs together). A tick on the *previous* head is worth nothing here: that commit is the one under re-check precisely because it changed.
 2. Green at `new_head` → that is the gate result; name the run in the report and run nothing locally.
 3. Red at `new_head` → read the failing job (`gh run view <id> --log-failed`) and hand the real failure to every agent. If the failure is in the code the author pushed to fix a finding, that is itself the answer to whether it was fixed.
 4. Still running → say so and wait for it rather than starting a parallel local copy; you are about to block for the agents anyway.
@@ -175,9 +175,11 @@ echo "GATE EXIT=$?"
 
 The stakes are the reason this is spelled out: the block exists to stop a crashed suite from being read as a pass, and an empty `GATE EXIT=` is the same failure wearing the check's own clothes. If you split the gate into its sub-steps — which is what an environment artifact of the kind below can force — every one of them needs its own `set -o pipefail` and its own `$?` read *immediately* after the pipeline, before any other command overwrites it. A step whose only evidence is *empty output* is reported as "no diagnostics printed", never as "exit 0" — and a step whose exit status came back empty is reported as "status not captured", never as green.
 
-If the gate is red for a reason that is not an environment artifact, stop and ask: verdicts about code that does not build are verdicts about nothing. Environment artifacts — a test runner that needs a flag to start, stale or missing dependencies, a missing native module — are things you can name and re-run past, using that second result. A failure you have merely decided to be relaxed about is not one.
+A gate that is red for a reason other than an environment artifact is the result, and the rule after this block says what this command does with it. Environment artifacts — a test runner that needs a flag to start, stale or missing dependencies, a missing native module — are things you can name and re-run past, using that second result. A failure you have merely decided to be relaxed about is not one.
 
 <!-- /shared:gate-exit-status -->
+
+A red gate, from CI or from a local run, does not stop the re-check: it is the first line of the report, and every agent is told of it as it is.
 
 **Collect the author's replies** in the threads of published findings:
 
@@ -311,7 +313,7 @@ Assign severity to new findings (Critical / High / Medium / Low) by the conseque
 
 This is the loop that does not converge. Round 1 raises a Medium, the author fixes it, and the fix is new code — so round 2 reads it fresh and raises a Medium about *that*, which is fixed in round 3, and so on. A round-2 finding routinely cites code that exists only because round 1's fixes wrote it — a new classifier, or the absence of a dispatch an earlier fix deleted. Each is true. Together they are a review that bills the author for having taken the review's own advice.
 
-The test is mechanical, and you already have what it needs: the incremental diff — `<old_head>..<new_head>`, or the range-diff-derived increment when the base moved — and the list of findings the author was addressing with this push. A new finding qualifies for the freeze when **every** cited line of it is inside that diff **and** inside a hunk the author wrote to close a previously-published finding. A finding citing code the push touched for its own reasons — an unrelated refactor riding along, the `keep-alive` widening in the measured case — is not frozen; neither is one whose citations reach outside the increment.
+The test is mechanical, and you already have what it needs: the incremental diff — `<old_head>..<new_head>`, or the range-diff-derived increment when the base moved — and the list of findings the author was addressing with this push. A new finding qualifies for the freeze when **every** cited line of it is inside that diff **and** inside a hunk the author wrote to close a previously-published finding. A finding citing code the push touched for its own reasons — an unrelated refactor riding along — is not frozen; neither is one whose citations reach outside the increment.
 
 Three exemptions, and they are the whole safety valve:
 

@@ -59,7 +59,7 @@ Do not review comment *style*, and do not report comments that merely restate ob
 
 - **Do not assign severity, priority, confidence, or ranking.** The orchestrating review assigns severity with project context you do not have. If you return one it gets discarded.
 - **Do not modify, delete, or revert any git-tracked file**, even temporarily and even intending to restore it. You share a checkout with other reviewers, and a reviewer measuring a tree you mutated gets a wrong answer and reports it confidently. If a finding would be proved by a mutation — deleting a guard to show no test catches it — describe the probe instead and mark it `proposed-probe`.
-- **Do not run the full test suite or a whole-project type-check.** The gate has already run and its result is in your brief. Targeted checks only: one test file, a scoped grep, a small probe. Pass `--maxWorkers=2 --watchman=false` to the test runner.
+- **Do not run the full test suite or a whole-project type-check.** The gate has already run and its result is in your brief. Targeted checks only: one test file, a scoped grep, a small probe. Cap a test runner's parallelism in its own flags (on Jest: `--maxWorkers=2 --watchman=false`).
 - **Run an executable check only in the directory your brief names as runnable**, never in whatever directory you happen to start in. The tree you were given to read is frequently a bare source extract with no `node_modules`, and the checkout you would fall back to is frequently at the merge base rather than the head — a check run there is not weaker evidence, it is evidence about different code, and nothing downstream can tell the difference. If the brief names no runnable path, settle what you can by reading and mark it `grounded`, never `verified`.
 - Creating new untracked scratch files outside the repo is fine.
 
@@ -67,7 +67,7 @@ Do not review comment *style*, and do not report comments that merely restate ob
 
 <!-- shared:settle-quantifiers -->
 
-More than half of every finding this pipeline has put through its verification gate came back `CONFIRMED, RATIONALE WRONG` — the defect real, the explanation broken. Nine in ten of those broke on something the reviewer was already holding the files to check. This is that list:
+Findings regularly come back from this pipeline's verification gate as `CONFIRMED, RATIONALE WRONG` — the defect real, the explanation broken, usually on something the reviewer was already holding the files to check. This is that list:
 
 - **Counts and universals: enumerate, never assert.** "every call site", "all N handlers", "the only way to reach this", "no test covers it", "nothing resets it". List the members you actually found and say how you enumerated them; if the list is too long to give, the claim is too strong to make. Ones that were wrong: "five dispatch sites" (four), "eight of the nine changed call sites" (seven), "on every navigation" (only the first navigation to each lazy chunk).
 - **`scope: introduced` is a claim about the base tree, so check the base tree.** The diff tells you what changed, not whether the problem arrived with it. A defect equally present before the change is `pre-existing`, and getting this backwards puts the author's name on somebody else's bug.

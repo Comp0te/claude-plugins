@@ -58,7 +58,7 @@ Then work the four axes below. **Each is a question to answer with the code, nev
 **Ground rules:**
 
 - **Do not modify, delete, or revert any git-tracked file**, even temporarily and even intending to restore it. You share a checkout with other reviewers, and a reviewer measuring a tree you mutated gets a wrong answer and reports it confidently — and on a branch review that tree is the user's live checkout, which may hold uncommitted work existing nowhere else. If a concern would be proved by a mutation — widening a type to show nothing fails — describe the probe instead (file, lines, the change, the expected failure) and mark it `proposed-probe`.
-- **Do not run the full test suite or a whole-project type-check.** The gate has already run and its result is in your brief. Targeted checks only: one file through `tsc`, a scoped grep, a small probe. Pass `--maxWorkers=2 --watchman=false` to the test runner.
+- **Do not run the full test suite or a whole-project type-check.** The gate has already run and its result is in your brief. Targeted checks only: one file through `tsc`, a scoped grep, a small probe. Cap a test runner's parallelism in its own flags (on Jest: `--maxWorkers=2 --watchman=false`).
 - **Run an executable check only where your brief says one can be run**, and never in whatever directory you happen to start in. If the brief names no runnable path, nothing can be executed this run: settle what you can by reading and mark it `grounded`, never `verified`. A `tsc` run against a tree at a different commit is not weaker evidence, it is evidence about different code.
 - Creating new untracked scratch files outside the repo is fine.
 
@@ -66,7 +66,7 @@ Then work the four axes below. **Each is a question to answer with the code, nev
 
 <!-- shared:settle-quantifiers -->
 
-More than half of every finding this pipeline has put through its verification gate came back `CONFIRMED, RATIONALE WRONG` — the defect real, the explanation broken. Nine in ten of those broke on something the reviewer was already holding the files to check. This is that list:
+Findings regularly come back from this pipeline's verification gate as `CONFIRMED, RATIONALE WRONG` — the defect real, the explanation broken, usually on something the reviewer was already holding the files to check. This is that list:
 
 - **Counts and universals: enumerate, never assert.** "every call site", "all N handlers", "the only way to reach this", "no test covers it", "nothing resets it". List the members you actually found and say how you enumerated them; if the list is too long to give, the claim is too strong to make. Ones that were wrong: "five dispatch sites" (four), "eight of the nine changed call sites" (seven), "on every navigation" (only the first navigation to each lazy chunk).
 - **`scope: introduced` is a claim about the base tree, so check the base tree.** The diff tells you what changed, not whether the problem arrived with it. A defect equally present before the change is `pre-existing`, and getting this backwards puts the author's name on somebody else's bug.

@@ -56,11 +56,11 @@ other one, and the flow looks identical either way.
 
 Resolve one of these, in order, and say which one when you print the payload in step 4 — the gate's strength depends on it, and the user is approving comments that rest on it:
 
-The handoff header records which mode the review ran in — `local checkout` / `worktree removed — head reachable as refs/pr/<N> (local object, no fetch needed)` / `diff-only (cross-repo) — not available locally`. Start there, then confirm it rather than trusting it; the review may have been run in an earlier session. On the middle value, confirm with `git cat-file -e <head-sha>` — if the object is present, route 3 below works with no network at all. An older handoff may say `worktree removed — not available locally` instead; treat that as the same thing and check for the object anyway, since a review that predates the ref-retention rule may still have it reachable.
+The handoff header records which mode the review ran in — `local checkout` / `worktree removed — head reachable as refs/pr/<N> (local object, no fetch needed)` / `diff-only — not available locally` (`diff-only (cross-repo)` in older handoffs, where the fetch in route 4 usually works). Start there, then confirm it rather than trusting it; the review may have been run in an earlier session. On the middle value, confirm with `git cat-file -e <head-sha>` — if the object is present, route 3 below works with no network at all. An older handoff may say `worktree removed — not available locally` instead; treat that as the same thing and check for the object anyway, since a review that predates the ref-retention rule may still have it reachable.
 
 1. **`git rev-parse HEAD` already equals the head SHA** → read the checkout directly.
 2. **The `/pr-review` worktree still exists** at the head SHA → read from it.
-3. **The head commit is already in the local object database** — check with `git cat-file -e <head-sha>^{commit}`, which is true far more often than it looks, because any earlier `/pr-review` or `gh pr diff` in this clone will have fetched it. Materialise it read-only:
+3. **The head commit is already in the local object database** — check with `git cat-file -e <head-sha>^{commit}`, which is true far more often than it looks, because any earlier `/pr-review` in this clone will have fetched it. Materialise it read-only:
 
    ```bash
    mkdir -p <scratchpad>/pr-<N>-head
@@ -79,10 +79,10 @@ The handoff header records which mode the review ran in — `local checkout` / `
 
    If you narrow, **tell the gate what you left out**, in the same breath as the tree path. A negative claim ("nothing else dispatches this", "no test imports it") verified inside a narrowed tree is `inconclusive: unreadable`, not confirmed — the agent cannot know the boundary exists unless you name it.
 4. **The object is not local and fetching is permitted** → `git fetch --force origin pull/<N>/head:refs/pr/<N>`, then the same `git archive <head-sha> | tar -x` as above — passing the **head SHA**, not `FETCH_HEAD`.
-5. **`git archive` is unavailable** → `git worktree add <scratchpad>/pr-<N>-publish refs/pr/<N>`, then confirm `git -C <path> rev-parse HEAD` equals the head SHA before the gate reads a byte of it. Remove the worktree and delete the ref (`git update-ref -d refs/pr/<N>`) at the end of the flow, even if a later step failed. This mutates `.git`, so it ranks below the two above rather than in place of them.
+5. **`git archive` is unavailable** → `git -c core.hooksPath=/dev/null worktree add <scratchpad>/pr-<N>-publish refs/pr/<N>`, then confirm `git -C <path> rev-parse HEAD` equals the head SHA before the gate reads a byte of it. Remove the worktree and delete the ref (`git update-ref -d refs/pr/<N>`) at the end of the flow, even if a later step failed. This mutates `.git`, so it ranks below the two above rather than in place of them.
 
    **Never name `FETCH_HEAD` in either route.** It is one file in the clone's main `.git`, shared by every worktree and every concurrent session, and a `/pr-review` running in another session against a different PR overwrites it between your fetch and your read. The failure is silent: the gate verifies findings against a tree that belongs to someone else's pull request, reports them confirmed, and this command posts them as comments on *this* one. Fetch into a named ref and pin every subsequent step to the head SHA you already hold.
-6. **All of the above fail** (cross-repo PR, fetch denied, tree frozen) → per-file `gh api repos/<owner>/<repo>/contents/<path>?ref=<head-sha>`.
+6. **All of the above fail** (fetch denied, tree frozen) → per-file `gh api repos/<owner>/<repo>/contents/<path>?ref=<head-sha>`.
 
 **Option 6 is not a route the gate can take.** The gate runs in an agent holding `Read`, `Grep` and `Glob` and nothing else — it cannot call `gh` any more than it can call `git`. If you land on 6, the head exists only where *you* can reach it, and you have exactly two honest choices: inline the cited head regions into the gate's prompt (expensive, not greppable, and it puts source back into the main context — the cost options 3-5 exist to avoid), or skip the gate entirely and drop every ungated finding to `hold`. Say which you chose and why. Never split the difference by letting the agent read the on-disk tree "for the unchanged files only" without first establishing which files those are.
 
@@ -452,7 +452,7 @@ Three verdicts, and nothing between them:
 **What blocks.** A finding blocks when it is this PR's own defect, it is still live, and it is severe enough that shipping it is a real cost:
 
 - Any Critical or High that reached the PR and is not `fixed` — including `partial`, `not-fixed`, and `contested-by-author` where the author's argument has not been accepted.
-- Any Medium whose recorded consequence is user-visible, security, or safety-net — the same split step 3 uses to decide what gets sent at all. A Medium marked `internal` never blocks.
+- Any Medium whose recorded consequence is user-visible, security, or safety-net — the same split step 2 uses to decide what gets sent at all. A Medium marked `internal` never blocks.
 - Anything the security review confirmed against key material, the extension surface, or the message-passing boundary, at any tier.
 - A gate failure that was never resolved: a finding published under an unverified claim, or an anchor the user chose to drop that carried a High.
 

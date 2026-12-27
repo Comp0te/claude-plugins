@@ -4,7 +4,7 @@ argument-hint: <pr-number|pr-url>
 ---
 <!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. -->
 
-Run a read-only review of the pull request `$ARGUMENTS`. You MUST NOT post comments, reviews, or approvals to the PR, and MUST NOT modify any file tracked by git, in the repository or in any worktree. The deliverables are the two files in step 6 — the handoff file and the deferred-work log, both inside the git-excluded `.claude/reviews/`, and the only permitted writes — and one report in chat. Throwaway PoC files in the session's scratch directory or a disposable worktree, deleted afterwards, are also allowed. Posting anything to the PR happens only if the user explicitly asks afterward.
+Run a read-only review of the pull request `$ARGUMENTS`. You MUST NOT post comments, reviews, or approvals to the PR, and MUST NOT modify any file tracked by git, in the repository or in any worktree. The deliverables are the two files in step 6 — the handoff file and the deferred-work log — and one report in chat. Those two and step 2's hunk map, all inside the git-excluded `.claude/reviews/`, are the only permitted writes. Throwaway PoC files in the session's scratch directory or a disposable worktree, deleted afterwards, are also allowed. Posting anything to the PR happens only if the user explicitly asks afterward.
 
 ## Operating assumptions
 
@@ -57,7 +57,7 @@ Extraction keeps what describes the code's behaviour and drops what addresses th
 
 If nothing resolved, say so plainly in the report: *"no PR description or linked ticket to review against — reviewers checked internal consistency only."*
 
-## 2. Same-repo vs cross-repo
+## 2. Where the PR's code is read
 
 ### May this code run here?
 
@@ -99,18 +99,18 @@ First check whether a worktree is needed at all. Compare `gh pr view $ARGUMENTS 
 - **Already at the PR head** (SHAs match) and `git status --porcelain` shows no modified or staged files (untracked files unrelated to the diff are fine): **skip the worktree entirely.** Reviewers read the current checkout directly — it _is_ the PR head. Record the merge base (`git merge-base HEAD origin/<base>`) and give agents `git diff <merge-base>...HEAD` as the diff scope. Note in the report that the local checkout was used, record it in the handoff header as `local checkout` (step 6), and do not attempt any fetch.
   Otherwise pick a mode:
 
-- **Same-repo PR** (not cross-repository): fetch the head and check it out into a temporary worktree so reviewers can read real files:
+- **Fetch the head** — a fork's too: GitHub serves it from this repository as `pull/<N>/head` — and check it out into a temporary worktree so reviewers can read real files:
   - `git fetch --force origin pull/<N>/head:refs/pr/<N>` — fetch into a **named ref**, never into `FETCH_HEAD`.
-  - `git worktree add <scratchpad-or-tmp-path>/pr-<N> refs/pr/<N>` (a ref outside `refs/heads/`, so this detaches rather than creating a branch).
+  - `git -c core.hooksPath=/dev/null worktree add <scratchpad-or-tmp-path>/pr-<N> refs/pr/<N>` (a ref outside `refs/heads/`, so this detaches rather than creating a branch). Hooks are off because a `post-checkout` that installs dependencies would run the PR's own scripts.
   - **`FETCH_HEAD` is not safe here, and its failure is silent.** It is a single file in the clone's main `.git`, shared by every worktree and every concurrent session — and this flow fetches from the main repository, not from inside the worktree, so the file every session writes is the same one. `fetch` followed by `worktree add … FETCH_HEAD` is therefore two steps with a gap: a second review running at the same time overwrites it in between, and you check out *its* PR head. Nothing errors. You review the wrong code and report it with confidence, which is worse than any crash. A named ref also survives an interrupted run, where `FETCH_HEAD` has already been clobbered by whatever ran next.
   - **Verify the checkout before dispatching anything**: `git -C <path> rev-parse HEAD` must equal the `headRefOid` you already fetched in step 2. If it does not, stop and report the mismatch — never review a tree you cannot pin to the pull request. This is two seconds and it closes the whole class, including a stale ref left by an earlier run.
   - Remove the worktree (`git worktree remove --force <path>`) at the end of the flow, even if a review step failed. Leaving it in place is not the fix: an interrupted run leaks it, and the next review inherits a stale tree — and, now that step 4 uses `git worktree list` as its concurrency guard, a leaked worktree also disables security-review for every later run in this clone.
   - **Keep `refs/pr/<N>`. Do not delete it here.** It costs about forty bytes and it keeps the head commit reachable in the object database after the worktree is gone, which is what lets `/pr-publish` verify findings against real source via its cheapest route — `git archive <head-sha> | tar -x`, which touches no working tree, no index, no `.git/worktrees` and **no network**. Deleting the ref would leave that object unreferenced and force a re-fetch. `/pr-publish` deletes the ref when it is finished with the PR.
     The ref is **not** a liveness signal and must never be used as one: nothing removes it when a run is killed, so stale entries accumulate. List them with `git for-each-ref refs/pr` and delete what belongs to a PR you have finished with.
   - **Record in the handoff header that the head is not readable from the working tree, but is reachable as an object** (see the header spec in step 6) — removing the worktree leaves the session's checkout at the merge base, where files the PR adds do not exist and files it rewrites are a different length. The ref is what makes that recoverable without a fetch.
-  - If fetch or worktree creation fails, fall back to cross-repo (diff-only) mode and note that in the report.
-- **Cross-repo PR**: diff-only mode — reviewers work from `gh pr diff` output and fetch individual file contents on demand via `gh api repos/<owner>/<repo>/contents/<path>?ref=<head-sha>`. Record it in the handoff header as `diff-only (cross-repo) — not available locally` (step 6).
-  **Say now what this costs downstream, not at the payload preview.** `/pr-publish`'s verification gate cannot run against a head it does not have, so a diff-only review produces a finding set that reaches the author ungated unless the head regions each finding cites are inlined into the handoff. Decide which you want before spending the agent time — a cross-repo PR is the common case for reviewing an outside contribution, and learning this after twenty minutes of fan-out is learning it too late.
+  - If fetch or worktree creation fails, fall back to diff-only mode and note that in the report.
+- **Diff-only mode**, only when the head could not be fetched or checked out: reviewers work from `gh pr diff` output and fetch individual file contents on demand via `gh api repos/<owner>/<repo>/contents/<path>?ref=<head-sha>`. Record it in the handoff header as `diff-only — not available locally` (step 6).
+  **Say now what this costs downstream, not at the payload preview.** `/pr-publish`'s verification gate cannot run against a head it does not have, so a diff-only review produces a finding set that reaches the author ungated unless the head regions each finding cites are inlined into the handoff. Decide which you want before spending the agent time.
 
 ### Build the hunk map now, off the critical path
 
@@ -127,9 +127,9 @@ gh pr diff <N> | awk -f "${CLAUDE_PLUGIN_ROOT}/scripts/hunk-map.awk" \
 
 Run the same git-exclusion check step 6 uses **before this write**, not after: if `git check-ignore -q .claude/reviews/` fails, append `.claude/reviews/` to `.git/info/exclude`. One shell call, in the same breath as the map build. A map that lands as a tracked change is a map that shows up in the PR you are reviewing.
 
-**Verify it before relying on it**, in the same breath: the number of unindented lines in the map must equal `gh pr view <N> --json files -q '.files | length'`, less the deleted and binary files and pure renames the map omits by design. One `wc`, and it separates a real extract from a silent parse failure — which otherwise surfaces at step 6 as every finding coming back `file-absent`.
+**Verify it before relying on it**, in the same breath: the number of unindented lines in the map must equal `gh pr view <N> --json changedFiles -q .changedFiles`, less the deleted and binary files and pure renames the map omits by design. One `wc`, and it separates a real extract from a silent parse failure — which otherwise surfaces at step 6 as every finding coming back `file-absent`.
 
-**Never `--patch`** — it returns one patch per commit, so a file touched by several commits appears repeatedly with contradicting line numbers, and every anchor built from it is wrong in a way nothing downstream catches. Confirm you got the combined form: the count of `diff --git` lines must equal `gh pr view <N> --json files -q '.files | length'`.
+**Never `--patch`** — it returns one patch per commit, so a file touched by several commits appears repeatedly with contradicting line numbers, and every anchor built from it is wrong in a way nothing downstream catches. Confirm you got the combined form: the count of `diff --git` lines must equal `gh pr view <N> --json changedFiles -q .changedFiles`.
 
 **Redirect it to a file; never let it land in your context.** The diff runs to tens of thousands of tokens and you need ranges, not content — the whole point of delegating this was to keep it out, and a map you print instead of write refunds the saving twice over.
 
@@ -171,7 +171,7 @@ Keep an explicit list of which agents you dispatched — step 5 requires every o
 
 **Take the answer from CI first, and only run the gate locally when CI cannot supply it.** On a pull request the project's own workflow has almost always already run the same command on the same commit, on a clean machine — re-running it locally buys nothing and is the single longest serial block in this flow, minutes of wall clock before a single agent has started. In order:
 
-1. `gh pr checks <N>` — read the runs and their conclusions. Confirm they belong to **this head SHA** (`gh pr view <N> --json statusCheckRollup` carries the SHA); a green tick on an earlier commit is not a result for the code you are reviewing.
+1. `gh pr checks <N>` — read the runs and their conclusions. Confirm they belong to **this head SHA** (`gh pr view <N> --json headRefOid,statusCheckRollup` returns the head and its runs together); a green tick on an earlier commit is not a result for the code you are reviewing.
 2. Green at this head → that is the gate result. Say in the report that it came from CI, and name the run. Do not run anything locally.
 3. Red at this head → read the failing job's log (`gh run view <id> --log-failed`) and pass the real failure to the agents. Do not re-run the suite locally to reproduce what CI already printed.
 4. No CI, stale CI, or a run you cannot pin to the head → unless execution is off, run the repo's gate yourself, once, and say in the report why the local run was needed.
@@ -190,7 +190,7 @@ Give agents the result as a fact — "the gate passes at this head: <suites/test
 
 - **No-worktree mode** (step 2 found the session's checkout already at the PR head) → the repository root, at the head SHA. Runnable, unless execution is off.
 - **Worktree mode** → the worktree is a bare source checkout with **no `node_modules`**, so a runner cannot start in it; and the repository root, which does have them, sits at the **merge base**. Unless you first symlink dependencies into the worktree — same lockfile test as *Running the probes* in step 5, and never while execution is off — the honest value is `none`.
-- **Diff-only (cross-repo)** → `none`.
+- **Diff-only mode** → `none`.
 
 Getting this wrong is the most expensive silent failure available to this flow: an agent that runs a test from wherever it started records `evidence: verified`, and `/pr-publish`'s gate only reads code, so it cannot see that the probe ran in the wrong place. A wrong claim measured at the merge base then reaches the pull request's author carrying the strongest label this pipeline has.
 
@@ -481,7 +481,7 @@ Confirm git ignores the path **before dispatching**, so the writer never has to 
 Tell the writer, verbatim: *the only files you may create or modify are `.claude/reviews/pr-<N>-findings.md` and `.claude/reviews/pr-<N>-deferred.md`, for this pull request's number and no other. Touch nothing else, and no git-tracked file under any circumstances. If either target already exists, read it first, and if it holds a prior review of a different head SHA, preserve it alongside rather than overwriting it. Post nothing anywhere.*
 
 - Head the file with `PR number`, `base`, and `head SHA`, so a consumer can tell which review is current when several files exist for the same code. A `branch-*` file left by `/branch-review` at the same head SHA is superseded by this one.
-- **Head the file with where the PR's code can be read**, as one of `local checkout` / `worktree removed — head reachable as refs/pr/<N> (local object, no fetch needed)` / `diff-only (cross-repo) — not available locally`, per the mode step 2 chose. The middle value is the common one and it is a *positive* statement: the working tree is at the merge base, but the head commit is still in the object database, so `/pr-publish` can extract it without touching the network. `/pr-publish` verifies findings against real source before proposing any of them, and this is the only place it can learn whether the session's checkout is the head or the merge base. Getting it wrong there means verifying the wrong file at the wrong length and reporting the result with confidence — so record it even when the answer is the reassuring one.
+- **Head the file with where the PR's code can be read**, as one of `local checkout` / `worktree removed — head reachable as refs/pr/<N> (local object, no fetch needed)` / `diff-only — not available locally`, per the mode step 2 chose. The middle value is the common one and it is a *positive* statement: the working tree is at the merge base, but the head commit is still in the object database, so `/pr-publish` can extract it without touching the network. `/pr-publish` verifies findings against real source before proposing any of them, and this is the only place it can learn whether the session's checkout is the head or the merge base. Getting it wrong there means verifying the wrong file at the wrong length and reporting the result with confidence — so record it even when the answer is the reassuring one.
 - **Head the file with these two blocks, verbatim in this shape.** This document writes them and `/pr-publish` reads them; a divergence in format surfaces only at runtime, on a live pull request, as a comment landing on a line that no longer exists.
 
 <!-- shared:handoff-header-schema -->

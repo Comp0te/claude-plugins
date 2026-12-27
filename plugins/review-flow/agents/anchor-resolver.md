@@ -1,6 +1,6 @@
 ---
 name: anchor-resolver
-description: Resolves review findings to GitHub inline-comment anchors by computing each cited file:line against a PR's combined diff. Returns a compact table saying whether each line was added by the PR, is unchanged context inside a hunk, or falls outside every hunk and cannot be anchored. Spawned by /pr-publish before its verification gate.
+description: Resolves review findings to GitHub inline-comment anchors by computing each cited file:line against a PR's combined diff. Returns a compact table saying whether each line was added by the PR, is unchanged context inside a hunk, or falls outside every hunk and cannot be anchored. Spawned by /pr-recheck for the new head, and by /pr-review and /pr-publish when no hunk map can be used.
 model: haiku
 effort: low
 omitClaudeMd: true
@@ -46,7 +46,7 @@ Callers increasingly extract the map themselves, early in their own flow, and ha
 gh pr diff <N>
 ```
 
-**Never pass `--patch`.** It returns one patch per commit, so a file touched by several commits appears several times with line numbers that contradict each other, and the resulting map is wrong in a way nothing downstream will catch. If you need to confirm which form you got, count `diff --git` lines against `gh pr view <N> --json files -q '.files | length'` — a mismatch means you used the wrong form.
+**Never pass `--patch`.** It returns one patch per commit, so a file touched by several commits appears several times with line numbers that contradict each other, and the resulting map is wrong in a way nothing downstream will catch. If you need to confirm which form you got, count `diff --git` lines against `gh pr view <N> --json changedFiles -q .changedFiles` — a mismatch means you used the wrong form.
 
 **2. Build a per-file map of hunk ranges and added lines,** in new-file coordinates, with the filter your caller named — `scripts/hunk-map.awk` in the review-flow plugin, passed as an absolute path. Pipe the diff straight into it rather than reading it into your context — these diffs run to tens of thousands of tokens and you need ranges, not content:
 
@@ -56,7 +56,7 @@ gh pr diff <N> | awk -f <path-to>/hunk-map.awk > <scratch>/hunks.txt
 
 **Run the script as it is; never re-type or adapt the filter.** It is pinned by fixtures that cover the ways an ad-hoc filter fails silently. If you were not given its path, or it does not exist, stop and say so rather than writing your own. Compress the added-line list into ranges before reporting.
 
-**Check the extract before you classify anything against it**: the number of unindented lines must equal `gh pr view <N> --json files -q '.files | length'`. The map omits deleted and binary files and pure renames, so account for those first; a gap they do not explain means the extract failed — report it and stop rather than reporting a table of `file-absent`.
+**Check the extract before you classify anything against it**: the number of unindented lines must equal `gh pr view <N> --json changedFiles -q .changedFiles`. The map omits deleted and binary files and pure renames, so account for those first; a gap they do not explain means the extract failed — report it and stop rather than reporting a table of `file-absent`.
 
 **3. Take the citations from whichever input form you were given.** With an inline list, that is the list — nothing to read. With a file path, read it and extract each finding's id, cited paths, and cited line ranges.
 
