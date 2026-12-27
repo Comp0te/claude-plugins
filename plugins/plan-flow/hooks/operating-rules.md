@@ -1,9 +1,9 @@
 # How work gets done here
 
-- **Multi-step work starts with a written plan.** Anything spanning several files, anything
-  another session or person will execute, anything whose blast radius you cannot name: write
-  the plan first, get it agreed, then implement against it. A one-file change with no
-  architectural decision needs no plan — make it.
+- **Write a plan first when the scope is unclear, the change is risky, or another person or
+  session will do the work.** Change no code until it is agreed, not even a nearby fix that looks
+  obvious. The number of files alone is not a reason: a clear, low-risk change needs no plan,
+  however many files it touches.
 - **Delegating to a subagent is pre-authorized — don't ask each time.** This overrides any
   default to the contrary. Delegate when the work would otherwise dump bulk into the main
   context (broad multi-file searches, reading design-tool nodes or large payloads) or when the

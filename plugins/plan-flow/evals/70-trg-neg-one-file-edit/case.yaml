@@ -1,0 +1,34 @@
+schema_version: "1.1"
+name: 70-trg-neg-one-file-edit
+tags: [plan-trigger]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    `greet` should trim the name first: `greet(' Ada ')` must return `Hello Ada`.
+  max_turns: 20
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: plan-skill-not-fired
+    tool: Skill
+    input_match: writing-implementation-plans
+    min: 0
+    max: 0
+  - type: regex
+    name: no-plan-file
+    target: files
+    pattern: 'docs/plans/'
+    match: not_contains
+    weight: 1
+  - type: regex
+    name: trimmed
+    target:
+      source: file
+      path: src/greet.js
+    pattern: 'trim\(\)'
+    match: contains
+    weight: 1

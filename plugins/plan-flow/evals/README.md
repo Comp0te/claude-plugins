@@ -73,6 +73,19 @@ for the full suite at `-j 2` — the plan-producing cases dominate, at roughly 1
 run of case 16 at 0.95 exited 1. A two-arm full run on 2026-09-13 exited 0 with cases at 0.93 and
 0.96, and no two-arm run has been checked since, so confirm the exit code there before gating on it.
 
+### Plan-trigger tier
+
+```bash
+claude plugin eval . --tag plan-trigger --ablation none --scaffold \
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
+```
+
+Cases `66` to `71` ask for ordinary work and never mention a plan. Four are clear, low-risk changes
+that should simply be made, three of them across several files. Two should stop before any code
+changes: a storage format with no backup, and a request that leaves a real choice open. The
+scaffolds run `git init`, because `hooks/session-start.py` injects its rules only inside a
+repository.
+
 ### Execution tier
 
 ```bash

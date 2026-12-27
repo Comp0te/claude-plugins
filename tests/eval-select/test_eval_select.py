@@ -106,7 +106,8 @@ class TestRef(Base):
 class TestSelect(Base):
     def test_skill(self):
         r = self.sel(f"{PF}/skills/writing-implementation-plans/SKILL.md")
-        self.assertEqual(r, {"plan_flow": [{"tier": "plan-writing", "case": None}], "reviewer": []})
+        self.assertEqual(r, {"plan_flow": [{"tier": "plan-writing", "case": None},
+                                           {"tier": "plan-trigger", "case": None}], "reviewer": []})
 
     def test_debugging_skill(self):
         self.assertEqual(self.tiers(f"{PF}/skills/debugging/SKILL.md"),
@@ -149,7 +150,8 @@ class TestSelect(Base):
     def test_session_start_hook(self):
         want = [{"tier": "comment-rules", "case": None}, {"tier": "plan-command", "case": None}]
         self.assertCountEqual(self.tiers(f"{PF}/hooks/session-start.py"), want)
-        self.assertCountEqual(self.tiers(f"{PF}/hooks/operating-rules.md"), want)
+        self.assertCountEqual(self.tiers(f"{PF}/hooks/operating-rules.md"),
+                              want + [{"tier": "plan-trigger", "case": None}])
 
     def test_comment_hook(self):
         self.assertCountEqual(self.tiers(f"{PF}/hooks/comment-budget.py"),
@@ -224,7 +226,7 @@ class TestCli(Base):
         code, r = self.run_cli("--all")
         self.assertEqual(code, 0)
         self.assertEqual([e["tier"] for e in r["plan_flow"]],
-                         ["plan-writing", "plan-execution", "plan-command", "comment-rules", "debugging", "intent",
+                         ["plan-writing", "plan-trigger", "plan-execution", "plan-command", "comment-rules", "debugging", "intent",
                           "review-reception"])
         self.assertTrue(all(e["case"] is None for e in r["plan_flow"]))
         self.assertEqual(r["reviewer"], ["01-swallowed-catch", "02-deleted-guard", "05-injection"])

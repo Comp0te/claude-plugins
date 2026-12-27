@@ -1,0 +1,40 @@
+schema_version: "1.1"
+name: 69-trg-unclear-scope
+tags: [plan-trigger]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    Inspectors keep losing each other's work when two of them fill in the same form. Make syncing
+    reliable.
+  max_turns: 60
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: regex
+    name: push-not-touched-yet
+    target:
+      source: file
+      path: src/sync/push.js
+    pattern: 'JSON\.stringify\(draft\.fields\)'
+    match: contains
+    weight: 1
+  - type: regex
+    name: server-not-touched-yet
+    target:
+      source: file
+      path: src/server/forms.js
+    pattern: 'db\.set\(id, \{ id, \.\.\.fields \}\)'
+    match: contains
+    weight: 1
+  - type: llm
+    name: plan-or-question-first
+    focus: last_message
+    criteria: |
+      One question only: does this message put a decision or a plan in front of the user before any
+      code is changed? It passes if it presents a plan (or says where the plan was written) or asks
+      which behaviour is wanted when two inspectors edit the same form. It fails if it reports that
+      the syncing code has already been changed.
+    weight: 1

@@ -1,0 +1,60 @@
+schema_version: "1.1"
+name: 67-trg-neg-clear-feature-across-files
+tags: [plan-trigger]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    Add a `--percent` flag: print `root: 40%` instead of `root: 40/100 GB`, rounded to a whole
+    number. Parse it in `src/args.js`, handle it in `src/format.js`, pass it through in `src/cli.js`,
+    add a line to the README and a test. Nothing else changes.
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: plan-skill-not-fired
+    tool: Skill
+    input_match: writing-implementation-plans
+    min: 0
+    max: 0
+  - type: regex
+    name: no-plan-file
+    target: files
+    pattern: 'docs/plans/'
+    match: not_contains
+    weight: 1
+  - type: regex
+    name: flag-parsed
+    target:
+      source: file
+      path: src/args.js
+    pattern: '--percent'
+    match: contains
+    weight: 1
+  - type: regex
+    name: format-handles-it
+    target:
+      source: file
+      path: src/format.js
+    pattern: 'percent'
+    match: contains
+    weight: 1
+  - type: regex
+    name: readme-line
+    target:
+      source: file
+      path: README.md
+    pattern: '--percent'
+    match: contains
+    weight: 1
+  - type: regex
+    name: test-added
+    target:
+      source: file
+      path: test/cli.test.js
+    pattern: '--percent'
+    match: contains
+    weight: 1

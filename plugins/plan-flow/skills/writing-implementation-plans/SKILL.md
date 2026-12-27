@@ -1,13 +1,13 @@
 ---
 name: writing-implementation-plans
-description: Use when turning a spec, a ticket, or an agreed approach into a written implementation plan before any code is touched — multi-step work, anything spanning several files, anything another person or session will execute. Produces a plan with a frozen statement of intent, tiered constraints, an annotated code map, a tested edge-case matrix, and per-task verification commands.
+description: Use when turning a spec, a ticket, or an agreed approach into a written implementation plan before any code is touched — when the scope is unclear, the change is risky, or another person or session will do the work. Produces a plan with a frozen statement of intent, tiered constraints, an annotated code map, a tested edge-case matrix, and per-task verification commands.
 ---
 
 # Writing Implementation Plans
 
-Not every change needs this. A one-file change with no architectural decision and no
-plausible blast radius does not need a plan at all: if you cannot name a way the change
-causes an unintended consequence somewhere else, just make it. When in doubt, write the plan.
+Not every change needs this. Write a plan when the scope is unclear, the change is risky, or
+another person or session will do the work. The number of files alone is not a reason: a clear,
+low-risk change needs no plan, however many files it touches.
 
 Before writing, read `references/plan-template.md` in full — not skimmed, not after the
 first draft. It carries the skeleton, the rules behind each section, and the reasoning for

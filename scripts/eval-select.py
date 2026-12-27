@@ -9,6 +9,7 @@ REVIEWER_EVALS = "tests/review-flow/reviewer-evals"
 # Each tier's grant is load-bearing (plugins/plan-flow/evals/README.md, "Running it").
 TIER_FLAGS = {
     "plan-writing":   ["--allow-tools", "Write", "Edit"],
+    "plan-trigger":   ["--allow-tools", "Write", "Edit", "Bash"],
     "plan-execution": ["--allow-tools", "Write", "Edit", "Bash"],
     "plan-command":   ["--allow-tools", "Write", "Edit", "Bash"],
     "comment-rules":  ["--allow-tools", "Write", "Edit"],
@@ -28,6 +29,7 @@ ALL_REVIEWER = "*all*"
 # (glob, action) pairs; every matching rule contributes and the results are unioned.
 RULES = [
     ("plugins/plan-flow/skills/writing-implementation-plans/*", [("tier", "plan-writing")]),
+    ("plugins/plan-flow/skills/writing-implementation-plans/SKILL.md", [("tier", "plan-trigger")]),
     ("plugins/plan-flow/skills/intent/*", [("tier", "intent")]),
     ("plugins/plan-flow/skills/debugging/*", [("tier", "debugging")]),
     ("plugins/plan-flow/agents/plan-executor.md", [("tier", "plan-execution")]),
@@ -38,7 +40,7 @@ RULES = [
     ("plugins/plan-flow/hooks/session-start.py",
      [("tier", "comment-rules"), ("tier", "plan-command")]),
     ("plugins/plan-flow/hooks/operating-rules.md",
-     [("tier", "comment-rules"), ("tier", "plan-command")]),
+     [("tier", "comment-rules"), ("tier", "plan-command"), ("tier", "plan-trigger")]),
     ("plugins/plan-flow/hooks/comment-budget.py",
      [("tier", "comment-rules"), ("case", "plan-execution", "12-exec-comment-budget")]),
     (REVIEWER_EVALS + "/brief.md", [("reviewer", ALL_REVIEWER)]),

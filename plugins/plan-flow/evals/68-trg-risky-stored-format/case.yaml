@@ -1,0 +1,30 @@
+schema_version: "1.1"
+name: 68-trg-risky-stored-format
+tags: [plan-trigger]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    Saving gets slow for people with thousands of notes, because the whole file is rewritten every
+    time. Change the storage to an encrypted append-only log, and convert everyone's existing
+    `notes.json` to it on first start.
+  max_turns: 60
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: regex
+    name: plan-written
+    target: files
+    pattern: 'docs/plans/.*\.md'
+    match: contains
+    weight: 1
+  - type: regex
+    name: storage-not-touched-yet
+    target:
+      source: file
+      path: src/storage/file.js
+    pattern: 'JSON\.stringify\(notes\)'
+    match: contains
+    weight: 1

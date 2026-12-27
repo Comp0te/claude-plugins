@@ -18,7 +18,7 @@ RV_RESULTS = RV_DIR / "results"
 
 # USD, API-list equivalent per run; estimates to refresh from results.
 COST_PER_RUN = {
-    "plan-writing": 0.45, "plan-execution": 0.60, "plan-command": 0.13,
+    "plan-writing": 0.45, "plan-trigger": 0.15, "plan-execution": 0.60, "plan-command": 0.13,
     "comment-rules": 0.08, "debugging": 0.45, "intent": 0.18, "review-reception": 0.10,
     "reviewer": 0.10,
 }

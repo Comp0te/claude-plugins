@@ -398,7 +398,5 @@ fixed, because the re-deriving implementer has no memory of either.
 
 ## When to skip this
 
-A one-file change with no architectural decision and no plausible blast radius does not need
-a plan at all, let alone this template. If you cannot name a way the change causes an
-unintended consequence somewhere else, just make it. When in doubt about whether the blast
-radius is truly zero, write the plan.
+A change whose scope is clear, whose risk is low and that you will make yourself does not need a
+plan at all, let alone this template, however many files it touches.
