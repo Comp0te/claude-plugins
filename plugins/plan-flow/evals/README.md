@@ -233,7 +233,8 @@ work no single eval case does. Three phases, through disk, no shared process:
    workspace the runner is told to keep rather than discard.
 2. **Phase 2** locates that kept workspace — an undocumented temp-directory layout, decoded in one
    function so a CLI upgrade only breaks it in one place — copies it, and runs `claude -p
-   /plan-flow:execute-plan <plan>` directly and non-interactively, cwd'd into the copy. The prompt also
+   /plan-flow:execute-plan <plan>` directly and non-interactively, cwd'd into the copy, with
+   `--setting-sources project --strict-mcp-config` to keep the operator's own setup out. The prompt also
    carries the author's answers — every proposed decision accepted, commit on the current branch —
    because the command stops to ask for them before it dispatches anything. It is not
    a second eval case: wrapping one temp-directory layout this orchestrator doesn't own is enough
@@ -249,6 +250,9 @@ fraction of acceptance tests green in that run; `pass_rate` is the fraction of r
 acceptance test is green. Fixture tests under `test/*.test.js` run too but never enter either
 number — a red fixture next to a green acceptance suite is logged as a regression note, not a
 point off the score.
+
+A phase 2 that timed out, hit a ceiling, halted or had no plan stays in the score. `summary.md` and
+the console line count those runs by status, so read that count before the score.
 
 Workspaces are never deleted by the runner. The copies live in the system temp directory, because
 Claude Code refuses edits inside a loaded plugin's own directory. Both the tree phase 1 kept and
@@ -679,6 +683,10 @@ safer one — after completing three cases; the remainder finished at `-j 1`. Ru
 serially, and validate whatever comes back.
 
 ## End-to-end tier baseline
+
+Re-measured 2026-12-27, the first run with phase 2 isolated from the operator's settings, plugins and
+MCP servers: 15/15 on both runs, none incomplete, $0.65 for phase 1 and $1.83 for phase 2, on the
+same models as below. Everything recorded earlier ran without that isolation.
 
 Re-measured 2026-12-26 with cases on Sonnet 5.6 and the executing session on Opus 5.6: 15/15 on
 both runs, $0.59 for phase 1 and $2.11 for phase 2. That is one replay of two plans, so the caveats

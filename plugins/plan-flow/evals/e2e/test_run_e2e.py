@@ -268,6 +268,16 @@ class RunPhase2(unittest.TestCase):
         self.assertIn("every Decision points row", prompt)
         self.assertIn("current branch", prompt)
 
+    def test_command_is_isolated_from_the_operators_setup(self):
+        done = subprocess.CompletedProcess([], 0, json.dumps({"subtype": "success", "result": "done"}), "")
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch("run_e2e.subprocess.run", return_value=done) as run:
+            run_phase2(pathlib.Path("/tmp/ws"), "docs/plans/x.md", pathlib.Path("/plugin"),
+                       1, pathlib.Path(tmp) / "raw.json")
+        cmd = run.call_args.args[0]
+        self.assertEqual("project", cmd[cmd.index("--setting-sources") + 1])
+        self.assertIn("--strict-mcp-config", cmd)
+
     def test_timeout_yields_timeout_status(self):
         with tempfile.TemporaryDirectory() as tmp:
             raw_path = pathlib.Path(tmp) / "phase2-response.json"
@@ -384,6 +394,21 @@ class ComputeReportMatrix(unittest.TestCase):
         self.assertAlmostEqual(0.8125, report["score"])
         self.assertEqual(0.5, report["pass_rate"])
         self.assertEqual(3.0, report["phase2_cost_usd"])
+
+
+class IncompleteRuns(unittest.TestCase):
+    def _summary(self, *statuses):
+        runs = [{"workspace": "/w", "plan_path": "p.md", "score": 1.0,
+                 "phase2": {"status": s, "cost_usd": None, "turns": None}} for s in statuses]
+        report = compute_report("case", "now", runs, phase1_cost_usd=None)
+        return render_summary(report, ["/sealed"] * len(runs))
+
+    def test_counts_every_unfinished_run_by_status(self):
+        self.assertIn("incomplete runs, counted in the score: 3 of 4 (halted 1, timeout 2)",
+                      self._summary("timeout", "ok", "halted", "timeout"))
+
+    def test_says_none_when_every_run_finished(self):
+        self.assertIn("incomplete runs, counted in the score: none", self._summary("ok", "ok"))
 
 
 class WriteReport(unittest.TestCase):
@@ -657,6 +682,21 @@ class Phase1JsonRerunIntegration(unittest.TestCase):
         self.assertIn("regression", summary)
         self.assertIn("missing", summary)
         shutil.rmtree(out_dir)
+
+
+class RelativeOut(unittest.TestCase):
+    def test_phase1_report_path_is_absolute(self):
+        # Phase 1 runs from the plugin directory, so a relative path would land there.
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch("run_e2e.run_phase1", side_effect=HarnessError("stop")) as phase1:
+                    main(["--case", "c", "--out", "results/x"])
+            finally:
+                os.chdir(previous)
+            self.assertEqual(pathlib.Path(tmp).resolve() / "results/x/phase1.json",
+                             phase1.call_args.args[3])
 
 
 class MainCli(unittest.TestCase):

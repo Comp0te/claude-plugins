@@ -181,7 +181,9 @@ AUTHOR_ANSWERS = (
 
 
 def run_phase2(workspace, plan_path, plugin_dir, timeout, raw_response_path):
+    # Isolated from the operator's own plugins, CLAUDE.md and MCP servers, which would move the score.
     cmd = ["claude", "-p", "--plugin-dir", str(plugin_dir),
+           "--setting-sources", "project", "--strict-mcp-config",
            "--allowedTools", "Bash", "Write", "Edit", "Agent", "Read",
            "--permission-mode", "acceptEdits", "--output-format", "json",
            f"/plan-flow:execute-plan {plan_path}\n\n{AUTHOR_ANSWERS}"]
@@ -285,6 +287,16 @@ def compute_report(case, started_at, runs, phase1_cost_usd):
     }
 
 
+def describe_incomplete(runs):
+    """Runs whose phase 2 did not finish, by status; they stay in the score."""
+    statuses = [r["phase2"]["status"] for r in runs]
+    counts = {s: statuses.count(s) for s in sorted(set(statuses) - {"ok"})}
+    if not counts:
+        return "none"
+    detail = ", ".join(f"{status} {n}" for status, n in counts.items())
+    return f"{sum(counts.values())} of {len(runs)} ({detail})"
+
+
 def render_summary(report, sealed_sources, fixture_suite_missing=None, phase2_raw_paths=None):
     if fixture_suite_missing is None:
         fixture_suite_missing = [False] * len(report["runs"])
@@ -296,6 +308,7 @@ def render_summary(report, sealed_sources, fixture_suite_missing=None, phase2_ra
         f"- started: {report['started_at']}",
         f"- score: {report['score']:.3f}",
         f"- pass rate: {report['pass_rate']:.3f}",
+        f"- incomplete runs, counted in the score: {describe_incomplete(report['runs'])}",
         "- phase1 cost: " + (f"${report['phase1_cost_usd']:.4f}" if report['phase1_cost_usd'] is not None else "n/a"),
         "- phase2 cost: " + (f"${report['phase2_cost_usd']:.4f}" if report['phase2_cost_usd'] is not None else "n/a"),
         "",
@@ -337,7 +350,7 @@ def timestamp_dir_name():
 
 def run_case(args):
     started_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    out_dir = pathlib.Path(args.out) if args.out else RESULTS_DIR / f"e2e-{timestamp_dir_name()}"
+    out_dir = pathlib.Path(args.out).resolve() if args.out else RESULTS_DIR / f"e2e-{timestamp_dir_name()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if args.phase1_json:
@@ -387,7 +400,8 @@ def main(argv=None):
     except HarnessError as exc:
         print(f"harness error: {exc}", file=sys.stderr)
         return 2
-    print(f"case={report['case']} score={report['score']:.3f} pass_rate={report['pass_rate']:.3f}")
+    print(f"case={report['case']} score={report['score']:.3f} pass_rate={report['pass_rate']:.3f} "
+          f"incomplete={describe_incomplete(report['runs'])}")
     return 0
 
 
