@@ -41,6 +41,9 @@ jobs:
       - run: python3 -m unittest discover -s tests/sdlc-metrics
       - run: python3 -m unittest discover -s tests/command-tokens
       - run: python3 -m unittest discover -s tests/recurring-findings
+      - run: python3 -m unittest discover -s tests/eval-select
+      - run: python3 -m unittest discover -s tests/eval-gate
+      - run: python3 -m unittest discover -s tests/run-evals
       - run: python3 -m unittest discover -s tests/review-flow/awaiting-reply
       - run: python3 -m unittest discover -s tests/review-flow/execution-trust
 
