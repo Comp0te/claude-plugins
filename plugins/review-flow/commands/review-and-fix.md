@@ -208,7 +208,16 @@ After a fix pass, a red gate goes back once, with the failing output, to the gro
 
 **Record the verdicts.** Write each fixer's verdict on its finding's `verdict:` line — `fixed`, `rejected — <why>` or `deferred — <why>` — editing that line in place. One `verdict:` line per finding, always.
 
-**A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
+**Record what the fixers noticed outside their findings.** Each report ends with *Seen, not touched*. Left there, a problem is lost: no re-check, ticket or report reads it. So take every entry, and anything you noticed yourself while reviewing the diff, before the re-check is dispatched — from then on that agent is editing the file:
+
+- **Check it first.** Read the lines it names. Not real, or already a finding in the file whatever its verdict → leave it out.
+- **Classify it** as `/review-flow:branch-review` does. `scope:` is `introduced` only when the branch or one of its fixes caused it: where the code at the base does the same, it is `pre-existing`. Low → leave it out.
+- **Append it to the handoff** under the next free `### F<n>`, with the keys and one-key-per-line syntax the file already uses, `evidence: grounded: <the lines you read>`, `found-by: finding-fixer` (or `main loop`) and an empty `verdict:`. A `pre-existing` one also gets an entry in the deferred-work log — the handoff's name with `-deferred` before `.md`, created where there is none — as a list item with the keys `source:` (`review-and-fix <branch> @ <shortsha> — F<n>`), `date:`, `summary:` and `evidence:`.
+- **Put its id on `blockers:`**, and turn a `ready: yes` into `after-blockers`, when it is `introduced` and either Critical or High, or a Medium that blocks under *Verdict* in `/review-flow:branch-review` and no `rechecked:` line exists yet. Any other is a follow-up.
+
+It is not fixed in the pass that noticed it. A blocker goes to the next pass, if there is one.
+
+**A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts and what the fixers noticed are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
 
 **Otherwise commit the pass — one commit, local.** Stage the exact paths from the fixers' reports, never `git add -A`. A file that was already untracked before the run is committed whole, so the final report names it. Subject and body say what changed in the code's own terms, in the repository's commit style. **No finding ids, and no mention of a review or of an AI tool**, in this commit or in an `auto-fix:` one: the handoff is not in the repository, so an id there points at nothing. Which findings a commit closed is recorded here instead, as one line appended to the handoff header:
 
