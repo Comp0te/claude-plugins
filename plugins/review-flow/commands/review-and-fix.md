@@ -66,7 +66,7 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 
 **Every decision this command puts to the user is asked the same way.** Use the session's interactive question tool where it has one; otherwise send a plain message of the same shape.
 
-- **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at.
+- **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at. This holds for a question that closes the report too: a finding's number never stands without a few words on what the finding is.
 - **Two to four concrete options, the recommended one first and marked as recommended,** with one line on why. For a finding, read that one finding's record in the handoff to form it — the suggested fix, the evidence, what the fixer said it needs. A question with no recommendation hands back the judgement the user started this command to get.
 - **A finding marked `bypassed: same check, another input` is asked about as a choice of approach.** Recommend the approach that does not depend on listing inputs, as the re-check worked it out, and say what adding one more case would leave open. It never goes to a fixer without a `decision:` line.
 - **Questions that are ready at the same moment go out together,** never one per turn.
@@ -256,9 +256,8 @@ Decide this once the user has answered whatever section 3 put to them and the an
 
 One closing report:
 
-- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred with no answer from the user, or decided by the user and not applied.
-- **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
-- **What was not**: findings the user accepted, each with their call; findings rejected or deferred that do not block; follow-ups — new findings the re-check raised that do not block and no pass took — by id, `file:line` and consequence; the number of `pre-existing` findings, with the deferred-work log's path.
+- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, with the number of blockers left.
+- **The findings, all of them**, in the three lists below.
 - **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent. Name every untracked file that tracked code depends on: the gate passed with it on disk, and the branch does not contain it.
 - **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
 - **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.
@@ -268,3 +267,22 @@ One closing report:
   ```
   /review-flow:pr-review <N>
   ```
+
+### The findings lists
+
+The user has not seen the handoff and should not need it to follow the report. Take the material from the file's index, without reading the bodies:
+
+```bash
+grep -n '^### F\|^file:\|^severity:\|^scope:\|^issue:\|^consequence:\|^verdict:\|^recheck:\|^decision:' <handoff>
+grep -noE '\b[A-Z][A-Z0-9]+-[0-9]+\b' <handoff>
+```
+
+The second command finds ticket keys, which sit in the fields the first one leaves out; its line numbers say which finding each belongs to. It also matches names that are not tickets, such as `UTF-8`. Read the line before calling a problem filed: it may name a ticket that is only related.
+
+Three lists, each with its count in the heading, most severe first, one line per finding. A list with nothing in it says `None.`
+
+- **Fixed** — number, what was wrong, the fixing commit's short SHA.
+- **Still in the code, from this branch** — number, severity, what is wrong, `file:line`, and why it is still there. Blockers come first and are marked as such: still open after two passes, deferred with no answer from the user, or decided by the user and not applied. Then what the user accepted, with their call; what a fixer rejected, with its reasoning; what was deferred and does not block; and the follow-ups.
+- **There before this branch** — number, severity, what is wrong, `file:line`, and the ticket where the record names one. Every finding is listed, never only counted. The deferred-work log's path goes under the list.
+
+**Say what is wrong in plain words**: what a person using the software sees or loses, and when, in one sentence of about 25 words. No function names, no quoted `issue:` text, nothing that needs the handoff to be understood. For a test gap, say what could break unnoticed. A finding whose code is gone or whose `recheck:` says `fixed` is listed as fixed, whatever its `verdict:` line says.

@@ -34,6 +34,8 @@ something worse, or the finding explains a failing gate or contradicts the requi
   blocking, and is listed as accepted in the report. `--auto` and the fixers never write it.
 - **A fix that another input gets past:** the re-check recommends a different approach, such as an
   identifier instead of a text match, not one more case on the list, and asks you.
+- **The final report** lists every finding in one plain sentence: fixed, still in the code from this
+  branch, and there before it. You do not need the handoff file to follow it.
 - **Failing tests:** when the review explains every failure, those findings are fixed first. An
   unexplained failure stops the run.
 - **Commit messages** describe the code change only. Which findings a commit closed is recorded in
