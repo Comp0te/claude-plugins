@@ -15,6 +15,36 @@ Then add the one import line described [below](#the-one-line-import-this-plugin-
 to `~/.claude/CLAUDE.md`. Until you do, every session in a git repository opens with a setup
 warning.
 
+## How the pieces connect
+
+Rounded nodes are where you decide. Start at whichever step fits: a settled request needs no intent,
+and a clear, low-risk change needs no plan.
+
+```mermaid
+flowchart TD
+  I["/plan-flow:intent"] --> IR[intent-reader reads it cold]
+  IR --> A1([Intent approved]):::you
+  A1 --> W[writing-implementation-plans]
+  W --> A2([You approve the plan and<br/>settle its open decisions]):::you
+  A2 --> X["/plan-flow:execute-plan"]
+  X --> E[plan-executor implements one task]
+  E --> V{Diff review}
+  V -->|defect| E
+  V -->|accepted| K[Commit]
+  K -->|next task| E
+  K -->|last task| G[Full gate, plan archived]
+  V -->|third defect, or the<br/>contract cannot be met| B([Plan's author]):::you
+  G -.->|"/plan-flow:execute-and-review"| RF[review-flow: review-and-fix]
+  RF --> UI[Verify the running application]
+  classDef you fill:#fde68a,stroke:#b45309,color:#1f2937
+```
+
+`/plan-flow:execute-and-review` runs everything from `execute-plan` down. The review loop is drawn in the
+[review-flow README](../review-flow/README.md#inside-review-and-fix).
+
+The `debugging` skill, the hooks and the working agreements are not steps in this flow: they work
+alongside it, and are listed below.
+
 ## Components
 
 | Component | Path | What it does | Fires on |

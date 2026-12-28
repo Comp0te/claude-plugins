@@ -19,12 +19,44 @@ without explicit approval of the exact payload.
 | `/review-flow:pr-recheck <pr-number>` | After the PR's author pushes in response to published comments: judges which findings the new commits closed, reviews the incremental diff, and updates the handoff. Separates the author's work from a base branch that moved underneath a stacked PR. Never posts anything. |
 | `/review-flow:address-review <pr-number>` | Author side: collects review comments and failing checks still waiting on you, resolves conflicts with the base, tells base failures from the PR's own, verifies each comment against the code, fixes the justified ones locally and drafts replies for the rest. Can re-request review. Commits, pushes, replies, re-runs and re-requests only after you approve the exact payload. |
 
+Rounded nodes are where you decide or act. Cylinders are [handoff files](#handoff-files). Under a
+command's name is what checks the code in that step.
+
+On a pull request:
+
+```mermaid
+flowchart TD
+  PR["<b>Reviewer: pr-review</b><br/>reviewers in parallel,<br/>security review"] --> PH[(PR findings)]
+  PH --> PP["<b>Reviewer: pr-publish</b><br/>finding-gate-verifier"]
+  PH -->|nothing blocks| DONE([You approve the PR]):::you
+  PH -.->|left unposted| T[pr-tickets:jira]
+  PP --> OK1([You approve the payload]):::you
+  OK1 -->|comments on GitHub| AR["<b>Author: address-review</b><br/>finding-gate-verifier"]
+  AR --> OK2([You approve the payload]):::you
+  OK2 -->|push and replies| PC["<b>Reviewer: pr-recheck</b><br/>fix-verifier, reviewers<br/>on the new changes"]
+  PC --> PH
+  classDef you fill:#fde68a,stroke:#b45309,color:#1f2937
+```
+
 The usual order on a PR is `pr-review` → `pr-publish` → `pr-recheck`. The author's side is
 `address-review`, whose replies `pr-recheck` reads. What the review left
 unposted — pre-existing problems and deferred work — is what
 [`pr-tickets`](../pr-tickets/README.md) turns into Jira issues.
 
-On a branch with no pull request yet, run `branch-review` and then `review-and-fix`, or
+On a branch with no pull request yet:
+
+```mermaid
+flowchart TD
+  BR["<b>branch-review</b><br/>reviewers in parallel,<br/>security review,<br/>finding-gate-verifier"] --> BH[(branch handoff)]
+  BH <--> RF["<b>review-and-fix</b><br/>drawn below"]
+  BH --> OWN([You fix by hand]):::you
+  BH -->|no blockers| OPEN([You open a pull request]):::you
+  OWN --> BC["<b>branch-recheck</b><br/>fix-verifier, reviewers<br/>on the new changes"]
+  BC --> BH
+  classDef you fill:#fde68a,stroke:#b45309,color:#1f2937
+```
+
+Run `branch-review` and then `review-and-fix`, or
 `review-and-fix` alone: a review already written for the current head is reused. The first pass
 fixes every finding the branch introduced, the second only the blockers still open.
 After the second pass, a new Medium is listed as a follow-up and does not block, unless a fix made
@@ -41,6 +73,33 @@ something worse, or the finding explains a failing gate or contradicts the requi
 - **Commit messages** describe the code change only. Which findings a commit closed is recorded in
   the handoff file.
 - **Untracked files** unrelated to the branch are not reviewed. The report names them.
+
+### Inside `review-and-fix`
+
+```mermaid
+flowchart TD
+  S[review-and-fix] --> Q{Review of this<br/>head on disk?}
+  Q -->|no| N1[Nested agent runs branch-review]
+  N1 --> R[Reviewers in parallel,<br/>picked by the diff]
+  N1 --> SEC[Security review]
+  R --> G[Classify; finding-gate-verifier checks<br/>ungrounded Critical and High]
+  SEC --> G
+  G --> H[(branch handoff)]
+  Q -->|yes| H
+  H --> D([You decide the findings<br/>that need it]):::you
+  D -->|nothing to fix| Z[Report]
+  D --> F[finding-fixer agents,<br/>one per group of files]
+  F --> C{Diff review<br/>and full gate}
+  C -->|still failing<br/>after one retry| STOP[Stop, changes left uncommitted]
+  C -->|green| K[Local commit]
+  K --> N2[Nested agent runs branch-recheck:<br/>fix-verifier, reviewers on the increment]
+  N2 -->|blockers left<br/>after pass 1| D
+  N2 -->|no blockers, or pass 2 done| Z
+  classDef you fill:#fde68a,stroke:#b45309,color:#1f2937
+```
+
+With `--auto`, the rounded step takes the recommended option instead of asking, and defers a finding
+that has none.
 
 ## `--auto`: a run nobody is watching
 
