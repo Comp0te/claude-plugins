@@ -32,6 +32,8 @@ something worse, or the finding explains a failing gate or contradicts the requi
 
 - **Your decisions stick:** a finding you choose to leave as it is becomes `verdict: accepted`, stops
   blocking, and is listed as accepted in the report. `--auto` and the fixers never write it.
+- **A fix that another input gets past:** the re-check recommends a different approach, such as an
+  identifier instead of a text match, not one more case on the list, and asks you.
 - **Failing tests:** when the review explains every failure, those findings are fixed first. An
   unexplained failure stops the run.
 - **Commit messages** describe the code change only. Which findings a commit closed is recorded in

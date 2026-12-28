@@ -68,6 +68,7 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 
 - **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at.
 - **Two to four concrete options, the recommended one first and marked as recommended,** with one line on why. For a finding, read that one finding's record in the handoff to form it — the suggested fix, the evidence, what the fixer said it needs. A question with no recommendation hands back the judgement the user started this command to get.
+- **A finding marked `bypassed: same check, another input` is asked about as a choice of approach.** Recommend the approach that does not depend on listing inputs, as the re-check worked it out, and say what adding one more case would leave open. It never goes to a fixer without a `decision:` line.
 - **Questions that are ready at the same moment go out together,** never one per turn.
 
 A stop that is not a decision — pending tracked changes, a red gate, a changed tree — is reported, not asked.
@@ -81,6 +82,8 @@ A stop that is not a decision — pending tracked changes, a red gate, a changed
 **Where nothing can be recommended, nothing is taken.** When the choice turns on intent that neither the code nor the handoff shows, or the recommended option would leave the machine or change the environment — a push, a pull request, a new dependency, deleting something this run did not create — write `verdict: deferred — needs the user: <the question>` on the finding and go on without it. A recommendation invented to keep the run moving is worse than a finding left open.
 
 **`accepted` is never written in this mode.** It says that a person chose to leave the problem in. An auto decision that settles a finding without a code change is `verdict: deferred — <the option taken>` with its `decision:` line, and the finding goes on blocking.
+
+**A change of approach is taken only where it stays inside what the user decided.** For a finding marked `bypassed: same check, another input`, take the recommended approach when it contradicts neither the requirement nor a decision a person made, and removes no protection. Otherwise it is `deferred — needs the user`, as above; do not add the case in its place.
 
 **Record a decision before acting on it**, so that a run cut short still shows what it decided:
 

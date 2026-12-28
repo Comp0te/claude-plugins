@@ -179,6 +179,14 @@ recheck: inconclusive @ <new_head, short> — <what was left open>
 
 Where the verdict is anything but `fixed`, **empty the finding's `verdict:` line.** The claim that it was fixed did not hold, and a `verdict: fixed` left standing is the one error here that takes a finding off everybody's list.
 
+**A check that another input gets past needs another approach, not a longer list.** This applies when the fix closed the cases it was given and a different one — another character, spelling, format, route — still gets past the same check, whether that comes back as a `partial` or as a new finding about a check an earlier fix wrote or extended. Adding the new case closes that case only, and the next round finds the one after it.
+
+- End the `recheck:` line, or the new finding's `issue:`, with `bypassed: same check, another input`.
+- If the finding blocks, it needs a decision: its id goes after `no` on `ready:`, and the question has these options, in this order: an approach that does not depend on listing inputs, named concretely for this code — decide on an identifier instead of text, allow the known good instead of blocking the known bad, treat every case alike, or drop the check where something else already protects the user; adding the case, with what will still get past it; accepting the finding. Recommend the first. Where it departs from the requirement or from an earlier decision of the user's, say which one.
+- Where no such approach exists, say so and recommend accepting it or adding the case, whichever leaves the user better off.
+
+It does not apply when the inputs left over are a closed set you can list in full, such as the members of an enum: then the fix is only unfinished, and it is an ordinary `partial`.
+
 **Re-run an executed check only where it can run.** A finding carrying `evidence: verified: <check>` that the verifier calls `fixed` is re-run at the new head, one at a time, when no tracked file has uncommitted changes and execution is on. Otherwise end its `recheck:` line with `read, not executed`.
 
 **New findings** from the reviewers are classified as `/review-flow:branch-review` classifies them. One that restates a finding marked `verdict: accepted` is not new: the user has settled it, so drop it and name the id in the report. Where the increment made that problem worse, or reaches it by a path the user was not told about, it is new, and its `why:` says what changed.
