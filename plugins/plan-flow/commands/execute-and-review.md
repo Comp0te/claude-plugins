@@ -50,4 +50,6 @@ A defect found here is fixed the way any bug is, with a failing test first, and 
 
 ## 4. Report
 
-One closing report, in this order, without repeating what either half already printed: what the plan run produced — tasks, commits, where the plan now lives; the review's ready-to-open call, the blockers left and the fix commits; the verification result with its evidence, or why it was skipped; and anything that stopped early.
+One closing report, in this order, without repeating what either half already printed, the findings lists excepted: what the plan run produced — tasks, commits, where the plan now lives; the review's ready-to-open call and its findings lists — fixed, still in the code from this branch, there before this branch — in full, as `/review-flow:review-and-fix` defines them, brought up to date with anything fixed or decided since; the verification result with its evidence, or why it was skipped; and anything that stopped early.
+
+This is the message the user reads, and the review's own report may be hours above it. So a finding's number never stands without a few words on what the finding is, here or in any question that follows.

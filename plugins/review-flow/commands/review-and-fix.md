@@ -66,8 +66,9 @@ Work this out from the handoff file and `git log`, before the first dispatch and
 
 **Every decision this command puts to the user is asked the same way.** Use the session's interactive question tool where it has one; otherwise send a plain message of the same shape.
 
-- **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at.
+- **The question stands on its own.** The finding's id, its `file:line` and its consequence are in the question, not in an earlier message the user may not be looking at. This holds for a question that closes the report too: a finding's number never stands without a few words on what the finding is.
 - **Two to four concrete options, the recommended one first and marked as recommended,** with one line on why. For a finding, read that one finding's record in the handoff to form it — the suggested fix, the evidence, what the fixer said it needs. A question with no recommendation hands back the judgement the user started this command to get.
+- **A finding marked `bypassed: same check, another input` is asked about as a choice of approach.** Recommend the approach that does not depend on listing inputs, as the re-check worked it out, and say what adding one more case would leave open. It never goes to a fixer without a `decision:` line.
 - **Questions that are ready at the same moment go out together,** never one per turn.
 
 A stop that is not a decision — pending tracked changes, a red gate, a changed tree — is reported, not asked.
@@ -81,6 +82,8 @@ A stop that is not a decision — pending tracked changes, a red gate, a changed
 **Where nothing can be recommended, nothing is taken.** When the choice turns on intent that neither the code nor the handoff shows, or the recommended option would leave the machine or change the environment — a push, a pull request, a new dependency, deleting something this run did not create — write `verdict: deferred — needs the user: <the question>` on the finding and go on without it. A recommendation invented to keep the run moving is worse than a finding left open.
 
 **`accepted` is never written in this mode.** It says that a person chose to leave the problem in. An auto decision that settles a finding without a code change is `verdict: deferred — <the option taken>` with its `decision:` line, and the finding goes on blocking.
+
+**A change of approach is taken only where it stays inside what the user decided.** For a finding marked `bypassed: same check, another input`, take the recommended approach when it contradicts neither the requirement nor a decision a person made, and removes no protection. Otherwise it is `deferred — needs the user`, as above; do not add the case in its place.
 
 **Record a decision before acting on it**, so that a run cut short still shows what it decided:
 
@@ -205,7 +208,16 @@ After a fix pass, a red gate goes back once, with the failing output, to the gro
 
 **Record the verdicts.** Write each fixer's verdict on its finding's `verdict:` line — `fixed`, `rejected — <why>` or `deferred — <why>` — editing that line in place. One `verdict:` line per finding, always.
 
-**A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
+**Record what the fixers noticed outside their findings.** Each report ends with *Seen, not touched*. Left there, a problem is lost: no re-check, ticket or report reads it. So take every entry, and anything you noticed yourself while reviewing the diff, before the re-check is dispatched — from then on that agent is editing the file:
+
+- **Check it first.** Read the lines it names. Not real, or already a finding in the file whatever its verdict → leave it out.
+- **Classify it** as `/review-flow:branch-review` does. `scope:` is `introduced` only when the branch or one of its fixes caused it: where the code at the base does the same, it is `pre-existing`. Low → leave it out.
+- **Append it to the handoff** under the next free `### F<n>`, with the keys and one-key-per-line syntax the file already uses, `evidence: grounded: <the lines you read>`, `found-by: finding-fixer` (or `main loop`) and an empty `verdict:`. A `pre-existing` one also gets an entry in the deferred-work log — the handoff's name with `-deferred` before `.md`, created where there is none — as a list item with the keys `source:` (`review-and-fix <branch> @ <shortsha> — F<n>`), `date:`, `summary:` and `evidence:`.
+- **Put its id on `blockers:`**, and turn a `ready: yes` into `after-blockers`, when it is `introduced` and either Critical or High, or a Medium that blocks under *Verdict* in `/review-flow:branch-review` and no `rechecked:` line exists yet. Any other is a follow-up.
+
+It is not fixed in the pass that noticed it. A blocker goes to the next pass, if there is one.
+
+**A pass that changed no code is not a pass.** When every finding came back `rejected` or `deferred`, the verdicts and what the fixers noticed are recorded and nothing else happens: no commit, no `fix-pass:` line, no re-check. Ask about any deferred blocker, as below. Where an answer chose a fix, go back to section 2; otherwise go to section 6.
 
 **Otherwise commit the pass — one commit, local.** Stage the exact paths from the fixers' reports, never `git add -A`. A file that was already untracked before the run is committed whole, so the final report names it. Subject and body say what changed in the code's own terms, in the repository's commit style. **No finding ids, and no mention of a review or of an AI tool**, in this commit or in an `auto-fix:` one: the handoff is not in the repository, so an id there points at nothing. Which findings a commit closed is recorded here instead, as one line appended to the handoff header:
 
@@ -253,9 +265,8 @@ Decide this once the user has answered whatever section 3 put to them and the an
 
 One closing report:
 
-- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred with no answer from the user, or decided by the user and not applied.
-- **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
-- **What was not**: findings the user accepted, each with their call; findings rejected or deferred that do not block; follow-ups — new findings the re-check raised that do not block and no pass took — by id, `file:line` and consequence; the number of `pre-existing` findings, with the deferred-work log's path.
+- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, with the number of blockers left.
+- **The findings, all of them**, in the three lists below.
 - **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent. Name every untracked file that tracked code depends on: the gate passed with it on disk, and the branch does not contain it.
 - **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
 - **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.
@@ -265,3 +276,22 @@ One closing report:
   ```
   /review-flow:pr-review <N>
   ```
+
+### The findings lists
+
+The user has not seen the handoff and should not need it to follow the report. Take the material from the file's index, without reading the bodies:
+
+```bash
+grep -n '^### F\|^file:\|^severity:\|^scope:\|^issue:\|^consequence:\|^verdict:\|^recheck:\|^decision:' <handoff>
+grep -noE '\b[A-Z][A-Z0-9]+-[0-9]+\b' <handoff>
+```
+
+The second command finds ticket keys, which sit in the fields the first one leaves out; its line numbers say which finding each belongs to. It also matches names that are not tickets, such as `UTF-8`. Read the line before calling a problem filed: it may name a ticket that is only related.
+
+Three lists, each with its count in the heading, most severe first, one line per finding. A list with nothing in it says `None.`
+
+- **Fixed** — number, what was wrong, the fixing commit's short SHA.
+- **Still in the code, from this branch** — number, severity, what is wrong, `file:line`, and why it is still there. Blockers come first and are marked as such: still open after two passes, deferred with no answer from the user, or decided by the user and not applied. Then what the user accepted, with their call; what a fixer rejected, with its reasoning; what was deferred and does not block; and the follow-ups.
+- **There before this branch** — number, severity, what is wrong, `file:line`, and the ticket where the record names one. Every finding is listed, never only counted. The deferred-work log's path goes under the list.
+
+**Say what is wrong in plain words**: what a person using the software sees or loses, and when, in one sentence of about 25 words. No function names, no quoted `issue:` text, nothing that needs the handoff to be understood. For a test gap, say what could break unnoticed. A finding whose code is gone or whose `recheck:` says `fixed` is listed as fixed, whatever its `verdict:` line says.

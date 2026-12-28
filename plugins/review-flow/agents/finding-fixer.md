@@ -62,4 +62,4 @@ Then:
 
 - **Checks**: each command you ran and its result, with the failing lines where one failed.
 - **Ready to commit**: the exact paths you created or changed. Say that you did not commit.
-- **Seen, not touched**: defects you noticed outside your findings, one line each, or `none`.
+- **Seen, not touched**: defects you noticed outside your findings, one line each, or `none`: `file:line`, the input or state that reaches it, and what goes wrong. Whoever dispatched you records them from this line alone.
