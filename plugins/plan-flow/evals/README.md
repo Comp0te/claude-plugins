@@ -326,6 +326,10 @@ reviewer row regresses when its caught, scope-ok or claim-ok rate drops by more 
 (one run in three), or its false-positive mean rises by 1.0 or more. An invalid run is a harness
 failure, never a score. Cases with no baseline entry are reported as unbaselined and do not fail.
 
+Up to three regressed reviewer cases are run again, ten runs per row (about $2 a case), and judged
+on that repeat alone; the report shows both results. More than three are not repeated. Reviewer
+cases under `known_gaps` in the baseline are reported with the reason and never regress.
+
 Re-recording: a baseline is written only on the author's say-so. Run
 `python3 scripts/run-evals.py --all --yes`, then
 `python3 scripts/eval-gate.py --write-baseline --plan-flow <run dir>/pf-*.json --reviewer <dir>/summary.json`

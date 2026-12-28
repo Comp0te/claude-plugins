@@ -8,6 +8,7 @@ spec.loader.exec_module(es)
 
 PF = "plugins/plan-flow"
 RV = "tests/review-flow/reviewer-evals"
+VF = "tests/review-flow/verifier-evals"
 
 
 def write(root, rel, text="x\n"):
@@ -51,6 +52,8 @@ class Base(unittest.TestCase):
                           "fixture_from": "02-deleted-guard"}))
         write(cls.root, f"{RV}/cases/01-swallowed-catch/case.json",
               json.dumps({"agent": "review-flow:silent-failure-hunter"}))
+        for name, agent in (("01-fix", "fix-verifier"), ("03-gate", "finding-gate-verifier")):
+            write(cls.root, f"{VF}/cases/{name}/case.json", json.dumps({"agent": f"review-flow:{agent}"}))
         commit(cls.root, "one")
         git(cls.root, "tag", "plan-flow--v0.6.1")
         write(cls.root, "README.md", "a\n")
@@ -204,6 +207,16 @@ class TestSelect(Base):
         r = es.select(es.scope(changed, "review-flow"), self.root)
         self.assertEqual(r, {"plan_flow": [], "reviewer": ["01-swallowed-catch", "02-deleted-guard"]})
 
+    def test_verifier_agent_selects_its_own_cases(self):
+        for agent, case in (("fix-verifier", "01-fix"), ("finding-gate-verifier", "03-gate")):
+            changed = es.scope([f"plugins/review-flow/agents/{agent}.md"], "review-flow")
+            self.assertEqual(es.select(changed, self.root)["verifier"], [case])
+
+    def test_verifier_case_and_harness_edits(self):
+        self.assertEqual(self.sel(f"{VF}/cases/01-fix/old/a.ts")["verifier"], ["01-fix"])
+        changed = es.scope([f"{VF}/run.py"], "review-flow")
+        self.assertEqual(es.select(changed, self.root)["verifier"], ["01-fix", "03-gate"])
+
     def test_no_plugin_keeps_everything(self):
         changed = [f"{PF}/skills/debugging/SKILL.md", "README.md"]
         self.assertEqual(es.scope(changed, None), changed)
@@ -230,6 +243,7 @@ class TestCli(Base):
                           "review-reception"])
         self.assertTrue(all(e["case"] is None for e in r["plan_flow"]))
         self.assertEqual(r["reviewer"], ["01-swallowed-catch", "02-deleted-guard", "05-injection"])
+        self.assertEqual(r["verifier"], ["01-fix", "03-gate"])
 
     def test_smoke(self):
         code, r = self.run_cli("--smoke")

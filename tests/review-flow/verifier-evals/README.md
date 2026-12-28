@@ -10,8 +10,9 @@ python3 tests/review-flow/verifier-evals/run.py --runs 6 -j 3        # paid, abo
 ```
 
 `--plugin-dir` points at another copy of `plugins/review-flow`, so two wordings can run on the same
-cases. `--regrade <dir>` rereads saved answers without calling a model. The release gate does not
-select these cases: run them by hand when either agent changes.
+cases. `--regrade <dir>` rereads saved answers without calling a model. `scripts/run-evals.py`
+selects an agent's cases when that agent changes, three runs each. One wrong verdict in a case is
+noted; two or more fail the gate.
 
 ## Baseline
 

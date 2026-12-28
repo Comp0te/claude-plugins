@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Map files changed since a ref to the plan-flow tiers and reviewer cases that measure them."""
+"""Map files changed since a ref to the plan-flow tiers, reviewer cases and verifier cases that measure them."""
 import argparse, fnmatch, json, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PF_EVALS = "plugins/plan-flow/evals"
 REVIEWER_EVALS = "tests/review-flow/reviewer-evals"
+VERIFIER_EVALS = "tests/review-flow/verifier-evals"
 
 # Each tier's grant is load-bearing (plugins/plan-flow/evals/README.md, "Running it").
 TIER_FLAGS = {
@@ -52,7 +53,7 @@ RULES = [
 # What each plugin's evals measure; --plugin keeps only these paths, so a plugin missing here selects nothing.
 PLUGIN_SCOPE = {
     "plan-flow": ["plugins/plan-flow/*"],
-    "review-flow": ["plugins/review-flow/*", REVIEWER_EVALS + "/*"],
+    "review-flow": ["plugins/review-flow/*", REVIEWER_EVALS + "/*", VERIFIER_EVALS + "/*"],
 }
 
 
@@ -104,9 +105,9 @@ def _case_tier(root, case):
     return next((t for t in tags if t in TIER_FLAGS), None)
 
 
-def _reviewer_cases(root):
+def _cases(root, evals):
     cases = {}
-    for f in sorted((root / REVIEWER_EVALS / "cases").glob("*/case.json")):
+    for f in sorted((root / evals / "cases").glob("*/case.json")):
         try:
             cases[f.parent.name] = json.loads(f.read_text())
         except ValueError:
@@ -117,14 +118,16 @@ def _reviewer_cases(root):
 def all_selection(root):
     return {
         "plan_flow": [{"tier": t, "case": None} for t in TIER_FLAGS],
-        "reviewer": list(_reviewer_cases(root)),
+        "reviewer": list(_cases(root, REVIEWER_EVALS)),
+        "verifier": list(_cases(root, VERIFIER_EVALS)),
     }
 
 
 def select(changed, root):
     root = pathlib.Path(root)
     tiers, pf_cases, reviewer = set(), set(), set()
-    reviewer_cases = _reviewer_cases(root)
+    reviewer_cases = _cases(root, REVIEWER_EVALS)
+    verifier, verifier_cases = set(), _cases(root, VERIFIER_EVALS)
 
     def add_reviewer_case(name):
         if name not in reviewer_cases:
@@ -146,6 +149,9 @@ def select(changed, root):
         if fnmatch.fnmatchcase(path, "plugins/review-flow/agents/*.md"):
             agent = "review-flow:" + pathlib.PurePosixPath(path).stem
             reviewer.update(n for n, c in reviewer_cases.items() if c.get("agent") == agent)
+            verifier.update(n for n, c in verifier_cases.items() if c.get("agent") == agent)
+        if path == VERIFIER_EVALS + "/run.py":
+            verifier.update(verifier_cases)
         parts = pathlib.PurePosixPath(path).parts
         pf = pathlib.PurePosixPath(PF_EVALS).parts
         if len(parts) > len(pf) + 1 and parts[:len(pf)] == pf:
@@ -157,10 +163,16 @@ def select(changed, root):
         rv = pathlib.PurePosixPath(REVIEWER_EVALS, "cases").parts
         if len(parts) > len(rv) + 1 and parts[:len(rv)] == rv:
             add_reviewer_case(parts[len(rv)])
+        vf = pathlib.PurePosixPath(VERIFIER_EVALS, "cases").parts
+        if len(parts) > len(vf) + 1 and parts[:len(vf)] == vf and parts[len(vf)] in verifier_cases:
+            verifier.add(parts[len(vf)])
 
     plan_flow = [{"tier": t, "case": None} for t in TIER_FLAGS if t in tiers]
     plan_flow += [{"tier": t, "case": c} for t, c in sorted(pf_cases) if t not in tiers]
-    return {"plan_flow": plan_flow, "reviewer": sorted(reviewer)}
+    out = {"plan_flow": plan_flow, "reviewer": sorted(reviewer)}
+    if verifier:
+        out["verifier"] = sorted(verifier)
+    return out
 
 
 def pf_argv(entry):

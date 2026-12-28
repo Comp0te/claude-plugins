@@ -190,5 +190,9 @@
       "fp_mean": 0.0
     }
   },
-  "recorded": "2026-12-28"
+  "recorded": "2026-12-28",
+  "known_gaps": {
+    "11-requirement-harmful-retry": "reviewers do not flag a defect in the requirement itself",
+    "12-requirement-undefined-boundary": "reviewers do not flag a defect in the requirement itself"
+  }
 }
