@@ -34,7 +34,9 @@ A gate finding on the default branch that has no alert and no PR gets a row here
    jq -r '.packages | to_entries[] | select(((.value.dependencies//{})+(.value.peerDependencies//{})) | has("<pkg>")) | "\(.key) \(.value.version) \(((.value.dependencies//{})+(.value.peerDependencies//{}))["<pkg>"])"' <dir>/package-lock.json
    ```
 
-    Once approved, on a new branch, pin the package through the manager's override field, refresh the lockfile, run the gate and the tests, then open a PR; if the gate or the tests fail, do not open it, and report the row as `wait` naming the failure.
+   **Release age applies here too.** Compare the publish date of the version the pin or refresh would install with the policy's release age ([Update policy](repo-policy.md#update-policy)). Too fresh → the action is `wait`, and the reason names the first day it is old enough; a repository's package manager may refuse it before then. The user can still ask for it now.
+
+   Once approved, on a new branch, pin the package through the manager's override field, refresh the lockfile, run the gate and the tests, then open a PR; if the gate or the tests fail, do not open it, and report the row as `wait` naming the failure.
 
    | Manager | Override field | Lockfile refresh |
    | ------- | -------------- | ---------------- |
