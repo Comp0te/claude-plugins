@@ -76,6 +76,8 @@ A stop that is not a decision — pending tracked changes, a red gate, a changed
 
 **Where nothing can be recommended, nothing is taken.** When the choice turns on intent that neither the code nor the handoff shows, or the recommended option would leave the machine or change the environment — a push, a pull request, a new dependency, deleting something this run did not create — write `verdict: deferred — needs the user: <the question>` on the finding and go on without it. A recommendation invented to keep the run moving is worse than a finding left open.
 
+**`accepted` is never written in this mode.** It says that a person chose to leave the problem in. An auto decision that settles a finding without a code change is `verdict: deferred — <the option taken>` with its `decision:` line, and the finding goes on blocking.
+
 **Record a decision before acting on it**, so that a run cut short still shows what it decided:
 
 - on a finding, directly under its `verdict:` line: `decision: <the option taken> — auto: <why it was recommended>; not taken: <the other options>`;
@@ -136,7 +138,8 @@ When it returns:
 - **`GATE: fail` with `covered by`** → go on. The review already explains every failure, and section 3 fixes those findings before any other.
 - **`GATE: fail` without it** → stop and report it. Fixes on top of a failure nobody has explained cannot be told apart from what broke it.
 - **`TREE: changed`** → stop and report the paths. Do not restore anything yourself.
-- **`READY: no`** → stop before any fix. Show the user each `NEEDS-DECISION` finding — id, `file:line`, the consequence — and ask what they want done with it. An answer that settles it without a code change is written on that finding's `verdict:` line as `deferred — <their call>`. An answer that chooses a fix is written directly under its `verdict:` line as `decision: <their call>`, where the fixer reads it. Then continue.
+- **`READY: no`** → stop before any fix. Show the user each `NEEDS-DECISION` finding — id, `file:line`, the consequence — and ask what they want done with it. An answer that settles it without a code change is recorded as *accepted*, below. An answer that chooses a fix is written directly under its `verdict:` line as `decision: <their call>`, where the fixer reads it. Then continue.
+- **Recording what the user accepted.** Only an answer the user gave in this run, to leave the finding as it is, is written as `verdict: accepted — <their call>`. A fixer's `deferred`, a recommendation nobody answered and an auto decision never are. In the same edit take the id off `blockers:` and `ready:`: with no blocker left they read `none` and `yes`, and with blockers left but no id after `no`, `ready:` is `after-blockers`. The exception is a finding that explains a failing gate: accepting it does not turn the gate green, so its id stays on both lines and section 3's rule on covering findings applies.
 - **`QUESTIONS:` is anything but `none`** → put each question to the user now, before the next step, with the agent's recommended answer as the recommended option. What the agent skipped for want of an answer is not done, and the report must not read as if it were.
 - **Check the file against the return:** `grep '^blockers:' <handoff>` lists the ids that were returned. Where the two differ, the file wins, and the final report says so.
 
@@ -150,7 +153,7 @@ grep -n '^### F\|^file:\|^severity:\|^scope:\|^consequence:\|^verdict:\|^recheck
 
 - **Pass 1** takes every finding with `scope: introduced` and an empty `verdict:` — the blockers, and the findings that do not block as well. A cleanup made while the file is open costs less than the same cleanup as its own change later.
 - **Pass 2** takes only the ids on the `blockers:` line that have an empty `verdict:`: what the re-check found still open, and anything blocking that it found new.
-- **Never in a pass:** a `scope: pre-existing` finding, which stays in the deferred-work log; a finding whose `verdict:` is `dropped`, `rejected` or `deferred`; a finding still waiting on the user's decision.
+- **Never in a pass:** a `scope: pre-existing` finding, which stays in the deferred-work log; a finding whose `verdict:` is `dropped`, `rejected`, `deferred` or `accepted`; a finding still waiting on the user's decision.
 
 A pass with nothing in it → section 6, except where section 3's rule on covering findings stops the run.
 
@@ -166,7 +169,7 @@ A pass with nothing in it → section 6, except where section 3's rule on coveri
 
 **A red gate is repaired first.** When pass 1 starts from a gate that failed with `covered by`, dispatch only the findings it names, grouped by file, with the failing output as the gate's state — for a reused review, from those findings' `evidence:` lines. Review their diff as below, then run the full gate. Green → dispatch the rest of the pass; it all goes into the pass's one commit. Red → the rule for a red gate after a fix pass, below, applies here.
 
-**A covering finding that is `rejected` or `deferred`, before or after that dispatch, stops the run** unless the gate is green. Record only the `rejected` and `deferred` verdicts, and leave any changes uncommitted: a `fixed` is never recorded without its commit. The report says what the finding needs, and that an answer goes into the handoff as `decision: <their call>` under an emptied `verdict:` line, where the next run takes it. Where changes were left in the tree, it adds that stashing them keeps this handoff in use, while committing them makes the next run start a fresh review that does not read it.
+**A covering finding that is `rejected`, `deferred` or `accepted`, before or after that dispatch, stops the run** unless the gate is green. Record only the `rejected` and `deferred` verdicts, and leave any changes uncommitted: a `fixed` is never recorded without its commit. The report says what the finding needs, and that an answer goes into the handoff as `decision: <their call>` under an emptied `verdict:` line, where the next run takes it. Where changes were left in the tree, it adds that stashing them keeps this handoff in use, while committing them makes the next run start a fresh review that does not read it.
 
 Never restate a finding or the fixer's rules: it reads its findings from the file and carries its own contract. **On pass 2, run the fixers on a more capable model** when your tooling lets you choose one.
 
@@ -210,7 +213,7 @@ If the commit fails because it could not be signed — its output names gpg, `ss
 
 **A blocker a fixer deferred goes to the user at once, not to the final report.** As soon as the pass is committed and section 4's re-check is dispatched — the question does not wait for it — show each finding on the `blockers:` line that came back `deferred`: id, `file:line`, the consequence, and what the fixer says it needs. Ask what they want done with it. **Write the answer to the handoff only once the re-check has returned:** until then that agent is editing the same file.
 
-- **They settle it without a code change** → the reason on its `verdict:` line becomes their call: `deferred — <their call>`.
+- **They settle it without a code change** → its `verdict:` line becomes `accepted — <their call>`, recorded as section 1 says.
 - **They choose a fix** → empty its `verdict:` line and write `decision: <their call>` directly under it. The next pass takes it, and the fixer reads the decision from the file.
 - **After pass 2** the question is still asked and the answer recorded, and the report says it was not applied: there is no third pass.
 
@@ -246,9 +249,9 @@ Decide this once the user has answered whatever section 3 put to them and the an
 
 One closing report:
 
-- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred on the user's call, or decided by the user and not applied.
+- **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred with no answer from the user, or decided by the user and not applied.
 - **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
-- **What was not**: findings rejected or deferred that do not block; follow-ups — new findings the re-check raised that do not block and no pass took — by id, `file:line` and consequence; the number of `pre-existing` findings, with the deferred-work log's path.
+- **What was not**: findings the user accepted, each with their call; findings rejected or deferred that do not block; follow-ups — new findings the re-check raised that do not block and no pass took — by id, `file:line` and consequence; the number of `pre-existing` findings, with the deferred-work log's path.
 - **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent. Name every untracked file that tracked code depends on: the gate passed with it on disk, and the branch does not contain it.
 - **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
 - **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.

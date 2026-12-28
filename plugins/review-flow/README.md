@@ -30,6 +30,8 @@ fixes every finding the branch introduced, the second only the blockers still op
 After the second pass, a new Medium is listed as a follow-up and does not block, unless a fix made
 something worse, or the finding explains a failing gate or contradicts the requirement.
 
+- **Your decisions stick:** a finding you choose to leave as it is becomes `verdict: accepted`, stops
+  blocking, and is listed as accepted in the report. `--auto` and the fixers never write it.
 - **Failing tests:** when the review explains every failure, those findings are fixed first. An
   unexplained failure stops the run.
 - **Commit messages** describe the code change only. Which findings a commit closed is recorded in

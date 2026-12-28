@@ -116,7 +116,7 @@ The re-check set is:
 - every finding whose `verdict:` begins with `fixed` and whose `recheck:` line does not already say `fixed`;
 - every finding with an empty `verdict:` whose cited file appears in the increment — the change may have closed it by accident, or made it worse.
 
-A finding marked `rejected`, `deferred` or `dropped` is never in the set. Pull the set's records out of the file yourself and pass those, not the file.
+A finding marked `rejected`, `deferred`, `accepted` or `dropped` is never in the set. Pull the set's records out of the file yourself and pass those, not the file.
 
 ## 4. Dispatch, in one message
 
@@ -177,7 +177,7 @@ Where the verdict is anything but `fixed`, **empty the finding's `verdict:` line
 
 **Re-run an executed check only where it can run.** A finding carrying `evidence: verified: <check>` that the verifier calls `fixed` is re-run at the new head, one at a time, when no tracked file has uncommitted changes and execution is on. Otherwise end its `recheck:` line with `read, not executed`.
 
-**New findings** from the reviewers are classified as `/review-flow:branch-review` classifies them.
+**New findings** from the reviewers are classified as `/review-flow:branch-review` classifies them. One that restates a finding marked `verdict: accepted` is not new: the user has settled it, so drop it and name the id in the report. Where the increment made that problem worse, or reaches it by a path the user was not told about, it is new, and its `why:` says what changed.
 
 <!-- shared:assign-severity -->
 
@@ -211,7 +211,7 @@ Every other new `introduced` Medium is a **follow-up**: written to the handoff i
 **Then bring the header up to date:**
 
 - append one line: `rechecked: <new_head> — YYYY-MM-DD — fixed <n>, partial <n>, not-fixed <n>, inconclusive <n>, new <n>, low-dropped <n>`;
-- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. `blockers:` is the ids or `none`; `ready:` is exactly `yes`, `after-blockers` or `no — F<n>[, F<n>]*`, with ids after `no` alone. On the first re-check, what blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement; from the second on, it is the shorter list above. Either way, except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), and except one that is still ungrounded. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict.
+- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. `blockers:` is the ids or `none`; `ready:` is exactly `yes`, `after-blockers` or `no — F<n>[, F<n>]*`, with ids after `no` alone. On the first re-check, what blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement; from the second on, it is the shorter list above. Either way, except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), except one that is still ungrounded, and except one the user accepted (`verdict: accepted`), unless it explains a gate that is still red. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict. An accepted finding goes on neither the `NEEDS-DECISION:` nor the `QUESTIONS:` line of a return: it has been answered.
 
 Leave `head SHA:` as it is. It names the head the review read, and every consumer counts exactly one such line.
 
