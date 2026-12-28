@@ -19,3 +19,7 @@ noted; two or more fail the gate.
 2026-12-27, Opus 5.6 at `high`, six runs per case: 120 of 120 verdicts right, both with and without
 the sentence "if you finish the set quickly, you did pass 3 wrong". The cases can therefore show
 that a change does damage, but not that it helps.
+
+2026-12-28, Opus 5.6 at `medium`, six runs per case: 120 of 120 right again, 11-15% cheaper.
+`finding-gate-verifier` ships at `medium`. `fix-verifier` stays at `high`: these cases are small, and
+a wrong `fixed` on a large diff is a finding nobody looks at again.
