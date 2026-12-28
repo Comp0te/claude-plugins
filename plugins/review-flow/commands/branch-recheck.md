@@ -199,10 +199,19 @@ A new finding rated Low is dropped and only counted. Every new Medium gets a `co
 
 Append each surviving new finding to the handoff file under a `### F<n>` heading, numbering on from the highest id in the file, with the keys, spellings and one-key-per-line syntax the file already uses: `file:`, `severity:`, `scope:`, `consequence:` on a Medium, `issue:`, `why:`, `fix:`, `evidence:`, `found-by:`, and an empty `verdict:`.
 
+**From the second re-check on, a new Medium does not block by itself.** Each round of fixes is new code, and a review of new code nearly always finds another Medium, so the ordinary bar never lets a branch finish. When the header already held a `rechecked:` line before this run, the blockers are only:
+
+- a finding on the `blockers:` line as this run found it, unless one of the exceptions below takes it off;
+- a new `introduced` Critical or High;
+- a new `introduced` finding of any severity that explains a gate failure, or contradicts the requirement;
+- a new Medium that blocks under the ordinary bar and that this increment made worse: `<old_head>` handled the same input or state better. Its `why:` says what `<old_head>` did. A fix that is merely incomplete, or a defect the branch already had, is not worse.
+
+Every other new `introduced` Medium is a **follow-up**: written to the handoff in full, left off `blockers:`, and without effect on `ready:`. It stays one in later rounds. Rate severity exactly as before — never raise a Medium to High to keep it on the list, nor lower a High to finish.
+
 **Then bring the header up to date:**
 
 - append one line: `rechecked: <new_head> — YYYY-MM-DD — fixed <n>, partial <n>, not-fixed <n>, inconclusive <n>, new <n>, low-dropped <n>`;
-- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. `blockers:` is the ids or `none`; `ready:` is exactly `yes`, `after-blockers` or `no — F<n>[, F<n>]*`, with ids after `no` alone. What blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement — except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), and except one that is still ungrounded. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict.
+- rewrite `blockers:` and `ready:` for the file as it now stands, adding either line where the header has none. `blockers:` is the ids or `none`; `ready:` is exactly `yes`, `after-blockers` or `no — F<n>[, F<n>]*`, with ids after `no` alone. On the first re-check, what blocks is what blocks under *Verdict* in `/review-flow:branch-review` — an `introduced` Critical or High, a Medium whose `consequence:` names a user-visible, security or safety-net effect, anything contradicting the requirement; from the second on, it is the shorter list above. Either way, except a finding whose `recheck:` says `fixed`, except one the gate refuted (`verdict: dropped`), and except one that is still ungrounded. A blocker carrying `verdict: rejected` or `verdict: deferred` stays listed: that call belongs to the user, not to whoever wrote the verdict.
 
 Leave `head SHA:` as it is. It names the head the review read, and every consumer counts exactly one such line.
 
@@ -222,6 +231,7 @@ One report in chat:
 
 - the verdict per re-checked finding, one line each: id, verdict, the lines that back it;
 - the new findings, ranked Critical / High / Medium: `file:line`, issue, which check found it, `evidence:`, why it matters — with `⚠ ungrounded` on any whose evidence is `diff-only`, `unstated` or `proposed-probe` — and the count of new Lows dropped;
+- from the second re-check on, which of the new findings are follow-ups, by id;
 - the gate result at the new head, and whether it was handed in or run here;
 - anything that did not run, and why;
 - this line, verbatim: *the incremental review covers the diff `<old_head>..<new_head>`; changes in files it does not trace are covered only by the gate*;

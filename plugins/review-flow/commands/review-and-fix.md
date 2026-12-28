@@ -240,7 +240,7 @@ Decide this once the user has answered whatever section 3 put to them and the an
 
 - **No blocker with an empty `verdict:`** → section 6.
 - **Fewer than two passes done, and blockers with an empty `verdict:`** → section 2, the next pass.
-- **Two passes done** → section 6, whatever is left. **There is no third pass.** A finding two fixes could not close is no longer a patch, and each further round costs more than the one before while reviewing less.
+- **Two passes done** → section 6, whatever is left. **There is no third pass**, and none is offered for a finding that is not on the `blockers:` line. A finding two fixes could not close is no longer a patch, and each further round costs more than the one before while reviewing less.
 
 ## 6. Report
 
@@ -248,7 +248,7 @@ One closing report:
 
 - **The ready-to-open call**, in the three forms `/review-flow:branch-review` uses, and the blockers one by one — id, `file:line`, the consequence in a clause, and what each waits on: still open after two passes, rejected by a fixer (with its reasoning), deferred on the user's call, or decided by the user and not applied.
 - **What was fixed**, per pass: the commit's short SHA and the finding ids, one clause each.
-- **What was not**: findings rejected or deferred that do not block; new findings the re-check raised that no pass took; the number of `pre-existing` findings, with the deferred-work log's path.
+- **What was not**: findings rejected or deferred that do not block; follow-ups — new findings the re-check raised that do not block and no pass took — by id, `file:line` and consequence; the number of `pre-existing` findings, with the deferred-work log's path.
 - **The gate** at the final head, with its numbers, and anything that did not run — including a review or re-check that ran in this session instead of a nested agent. Name every untracked file that tracked code depends on: the gate passed with it on disk, and the branch does not contain it.
 - **`start_head` and the fix commits**, so the loop's work can be told apart from the branch's own.
 - **The files the fix passes changed.** Any verification of the running application done before this run was done on code that has since changed.

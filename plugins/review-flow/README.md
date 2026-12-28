@@ -27,6 +27,8 @@ unposted — pre-existing problems and deferred work — is what
 On a branch with no pull request yet, run `branch-review` and then `review-and-fix`, or
 `review-and-fix` alone: a review already written for the current head is reused. The first pass
 fixes every finding the branch introduced, the second only the blockers still open.
+After the second pass, a new Medium is listed as a follow-up and does not block, unless a fix made
+something worse, or the finding explains a failing gate or contradicts the requirement.
 
 - **Failing tests:** when the review explains every failure, those findings are fixed first. An
   unexplained failure stops the run.
