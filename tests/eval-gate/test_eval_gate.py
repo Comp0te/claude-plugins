@@ -1,4 +1,4 @@
-import contextlib, importlib.util, io, json, pathlib, subprocess, sys, unittest
+import contextlib, importlib.util, io, json, pathlib, subprocess, sys, tempfile, unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 FX = pathlib.Path(__file__).resolve().parent / "fixtures"
@@ -254,6 +254,120 @@ class BadInput(unittest.TestCase):
                            capture_output=True, text=True)
         self.assertEqual(p.returncode, 2)
         self.assertIn("eval-gate: cannot read", p.stderr)
+
+
+def rv_row(**over):
+    return {"total": 3, "valid": 3, "parsed": 3, "caught": None, "scope_ok": None, "claim_ok": None,
+            "fp_mean": 0.0, "unparsed": 0, "invalid": 0, "cost": 0.1, **over}
+
+
+class ReviewerRepeat(unittest.TestCase):
+    """A case that failed its first runs is judged on its repeat, and both results are shown."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.tmp = pathlib.Path(tmp.name)
+
+    def write(self, name, rows, **extra):
+        path = self.tmp / name
+        path.write_text(json.dumps({"rows": rows, **extra}))
+        return path
+
+    def run_gate(self, first, repeat):
+        base = {"runs": 3, "caught": None, "scope_ok": None, "claim_ok": None, "fp_mean": 2 / 3}
+        caught = {"runs": 3, "caught": 3, "scope_ok": 3, "claim_ok": None, "fp_mean": 0.0}
+        return run_main(
+            "--reviewer", self.write("first.json", first),
+            "--reviewer-repeat", self.write("repeat.json", repeat),
+            "--rv-baseline", self.write("base.json", {"06-x/clean": base, "06-x/defect": caught,
+                                                      "07-y/clean": base}))
+
+    def test_noise_passes_on_the_repeat_and_stays_visible(self):
+        code, out, _ = self.run_gate({"06-x/clean": rv_row(fp_mean=5 / 3)},
+                                     {"06-x/clean": rv_row(total=10, parsed=10, fp_mean=0.9)})
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"\*\*reviewer repeat\*\* .*: cost \$0\.10")
+        self.assertRegex(out, r"06-x/clean \| ok \| .*first: fp_mean 1\.67.*; repeat of 10 passed")
+
+    def test_real_regression_fails_the_repeat_too(self):
+        code, out, _ = self.run_gate({"06-x/clean": rv_row(fp_mean=5 / 3)},
+                                     {"06-x/clean": rv_row(total=10, parsed=10, fp_mean=1.9)})
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"06-x/clean \| regressed \| .*first: fp_mean 1\.67.*repeat of 10: fp_mean 1\.90")
+
+    def test_the_other_variant_failing_on_the_repeat_counts(self):
+        code, _, _ = self.run_gate(
+            {"06-x/clean": rv_row(fp_mean=5 / 3), "06-x/defect": rv_row(caught=3, scope_ok=3)},
+            {"06-x/clean": rv_row(total=10, parsed=10, fp_mean=0.9),
+             "06-x/defect": rv_row(total=10, parsed=10, caught=4, scope_ok=4)})
+        self.assertEqual(code, 1)
+
+    def test_rows_that_were_not_repeated_keep_their_verdict(self):
+        code, _, _ = self.run_gate(
+            {"06-x/clean": rv_row(fp_mean=5 / 3), "07-y/clean": rv_row(fp_mean=5 / 3)},
+            {"06-x/clean": rv_row(total=10, parsed=10, fp_mean=0.9)})
+        self.assertEqual(code, 1)
+
+    def test_an_invalid_repeat_is_a_harness_failure(self):
+        code, _, _ = self.run_gate({"06-x/clean": rv_row(fp_mean=5 / 3)},
+                                   {"06-x/clean": rv_row(total=10, invalid=2)})
+        self.assertEqual(code, 2)
+
+
+class KnownGaps(unittest.TestCase):
+    BASE = {"rows": {}, "known_gaps": {"11-x": "reviewers miss it"}}
+
+    def test_reported_with_its_reason_and_never_a_regression(self):
+        (v,) = gate.compare_rv(self.BASE, {"rows": {"11-x/defect": rv_row(caught=0, fp_mean=4.0)}})
+        self.assertEqual((v.status, v.reasons), ("known-gap", ["reviewers miss it; caught 0/3"]))
+
+    def test_an_invalid_run_is_still_a_harness_failure(self):
+        (v,) = gate.compare_rv(self.BASE, {"rows": {"11-x/defect": rv_row(invalid=1)}})
+        self.assertEqual(v.status, "harness")
+
+    def test_write_baseline_keeps_the_list_and_records_no_row_for_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            base, summary = pathlib.Path(d) / "base.json", pathlib.Path(d) / "s.json"
+            base.write_text(json.dumps(self.BASE))
+            summary.write_text(json.dumps({"rows": {"11-x/defect": rv_row(caught=0),
+                                                    "01-y/defect": rv_row(caught=3)}}))
+            code, _, _ = run_main("--reviewer", summary, "--rv-baseline", base, "--write-baseline")
+            doc = json.loads(base.read_text())
+        self.assertEqual(code, 0)
+        self.assertEqual(doc["known_gaps"], self.BASE["known_gaps"])
+        self.assertEqual(list(doc["rows"]), ["01-y/defect"])
+
+
+class Verifier(unittest.TestCase):
+    """One wrong verdict in a case is noted; two or more fail it, wherever they fall."""
+
+    def gate_rows(self, *wrong, invalid=0):
+        rows = [{"finding": f"01-fix/F{n}", "expect": ["partial"], "runs": 3, "ok": 3 - w,
+                 "got": ["fixed"] * w + ["partial"] * (3 - w)} for n, w in enumerate(wrong, 1)]
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "summary.json"
+            path.write_text(json.dumps({"rows": rows, "invalid": invalid, "cost": 0.4}))
+            return run_main("--verifier", path)
+
+    def test_all_right(self):
+        code, out, _ = self.gate_rows(0, 0)
+        self.assertEqual(code, 0)
+        self.assertRegex(out, r"verifier \| 01-fix \| ok \|  \|")
+        self.assertIn("cost $0.40", out)
+
+    def test_one_wrong_is_noted(self):
+        code, out, _ = self.gate_rows(1, 0)
+        self.assertEqual(code, 0)
+        self.assertIn("F1 wrong 1/3: fixed instead of partial", out)
+
+    def test_two_wrong_across_findings_fail(self):
+        code, out, _ = self.gate_rows(1, 1)
+        self.assertEqual(code, 1)
+        self.assertRegex(out, r"01-fix \| regressed \| F1 wrong 1/3.*; F2 wrong 1/3")
+
+    def test_an_invalid_run_is_a_harness_failure(self):
+        self.assertEqual(self.gate_rows(0, invalid=1)[0], 2)
 
 
 if __name__ == "__main__":

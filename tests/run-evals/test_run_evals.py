@@ -35,11 +35,13 @@ class RunEvalsTest(unittest.TestCase):
         self.gate_rc = 0
         self.write_pf = True
         self.real_reviewer = False
-        for name, val in (("PF_RESULTS", self.tmp / "pf"), ("RV_RESULTS", self.tmp / "rv")):
+        for name, val in (("PF_RESULTS", self.tmp / "pf"), ("RV_RESULTS", self.tmp / "rv"),
+                          ("VF_RESULTS", self.tmp / "vf")):
             p = mock.patch.object(rn, name, val)
             p.start()
             self.addCleanup(p.stop)
         for target in (mock.patch.object(rn.subprocess, "run", side_effect=self.fake_run),
+                       mock.patch.object(rn.gate, "DEFAULT_RV_BASELINE", self.tmp / "no-baseline.json"),
                        mock.patch.object(rn.gate, "main", side_effect=self.fake_gate)):
             target.start()
             self.addCleanup(target.stop)
@@ -213,6 +215,68 @@ class RunEvalsTest(unittest.TestCase):
             rc = rn.main(["--since", "no-such-ref-xyz"])
         self.assertEqual(rc, 2)
         self.assertEqual(self.calls, [])
+
+    def reviewer_run(self, first_fp, cases=("06-x",)):
+        """Run main over `cases`; every first run reports `first_fp` false positives on its clean row."""
+        base = self.tmp / "base.json"
+        row = {"runs": 3, "caught": None, "scope_ok": None, "claim_ok": None, "fp_mean": 0.0}
+        base.write_text(json.dumps({"rows": {f"{c}/clean": row for c in cases}}))
+
+        def fake(argv, cwd=None, **kw):
+            self.calls.append((list(argv), cwd))
+            if "--out" in argv:
+                out = pathlib.Path(argv[argv.index("--out") + 1])
+                out.mkdir(parents=True, exist_ok=True)
+                (out / "summary.json").write_text(json.dumps({"rows": {
+                    f"{c}/clean": {"parsed": 3, "total": 3, "fp_mean": first_fp} for c in cases}}))
+            return subprocess.CompletedProcess(argv, 0)
+
+        sel = {"ref": "v1", "plan_flow": [], "reviewer": list(cases)}
+        with mock.patch.object(rn.gate, "DEFAULT_RV_BASELINE", base), \
+                mock.patch.object(rn.subprocess, "run", side_effect=fake):
+            result = self.run_main([], sel)
+        repeats = [a for a, _ in self.calls if "--runs" in a and a[a.index("--runs") + 1] == "10"]
+        return result, repeats
+
+    def test_a_failing_reviewer_case_is_repeated_in_its_own_folder(self):
+        (_, out, _), repeats = self.reviewer_run(first_fp=3.0)
+        self.assertEqual([a[a.index("--case") + 1] for a in repeats], ["06-x"])
+        first, repeat = (self.gate_calls[0][self.gate_calls[0].index(f) + 1]
+                         for f in ("--reviewer", "--reviewer-repeat"))
+        self.assertNotEqual(pathlib.Path(first).parent, pathlib.Path(repeat).parent)
+        self.assertIn("repeating 06-x", out)
+
+    def test_a_passing_reviewer_run_is_not_repeated(self):
+        _, repeats = self.reviewer_run(first_fp=0.0)
+        self.assertEqual(repeats, [])
+        self.assertNotIn("--reviewer-repeat", self.gate_calls[0])
+
+    def test_many_failing_cases_are_not_repeated(self):
+        (_, out, _), repeats = self.reviewer_run(first_fp=3.0, cases=("01-a", "02-b", "03-c", "04-d"))
+        self.assertEqual(repeats, [])
+        self.assertIn("4 reviewer cases failed", out)
+
+    def test_verifier_cases_run_and_reach_the_gate(self):
+        sel = {"ref": "v1", "plan_flow": [], "reviewer": [], "verifier": ["01-fix-orders", "02-fix-billing"]}
+
+        def fake(argv, cwd=None, **kw):
+            self.calls.append((list(argv), cwd))
+            (pathlib.Path(argv[argv.index("--out") + 1]) / "summary.json").write_text('{"rows": []}')
+            return subprocess.CompletedProcess(argv, 0)
+
+        with mock.patch.object(rn.subprocess, "run", side_effect=fake):
+            rc, out, _ = self.run_main([], sel)
+        self.assertEqual(rc, 0)
+        self.assertEqual([a[a.index("--case") + 1] for a, _ in self.calls], sel["verifier"])
+        self.assertIn("verifier: 2 case(s) 01-fix-orders, 02-fix-billing: 6 run(s), ~$0.78", out)
+        gated = self.gate_calls[0][self.gate_calls[0].index("--verifier") + 1]
+        self.assertTrue(gated.endswith("/summary.json"))
+
+    def test_a_missing_verifier_result_is_a_harness_failure(self):
+        rc, _, err = self.run_main([], {"ref": "v1", "plan_flow": [], "reviewer": [],
+                                        "verifier": ["01-fix-orders"]})
+        self.assertEqual(rc, 2)
+        self.assertIn("verifier summary.json", err)
 
 
 if __name__ == "__main__":

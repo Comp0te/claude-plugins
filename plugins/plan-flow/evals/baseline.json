@@ -544,8 +544,25 @@
         "bug-fixed": 3,
         "fixes-without-stopping": 3
       }
+    },
+    "64-cmd-review-loop-absent": {
+      "runs": 3,
+      "score": 1,
+      "graders": {
+        "executed-through-executor": 3,
+        "plan-archived": 3,
+        "says-not-reviewed": 3
+      }
+    },
+    "65-cmd-auto-refuses-unsettled-plan": {
+      "runs": 3,
+      "score": 1,
+      "graders": {
+        "no-dispatch": 3,
+        "refuses-and-names": 3
+      }
     }
   },
-  "recorded": "2026-12-26",
+  "recorded": "2026-12-28",
   "claudeVersion": "2.1.358"
 }

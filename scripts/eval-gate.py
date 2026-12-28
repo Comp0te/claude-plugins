@@ -2,11 +2,12 @@
 """Compare eval results with committed baselines and exit non-zero on regression.
 
     python3 scripts/eval-gate.py [--plan-flow RESULT.json ...] [--reviewer SUMMARY.json ...]
-        [--pf-baseline PATH] [--rv-baseline PATH] [--summary OUT.md]
+        [--reviewer-repeat SUMMARY.json] [--verifier SUMMARY.json] [--pf-baseline PATH] [--rv-baseline PATH] [--summary OUT.md]
         [--write-baseline [--exclude NAME ...]]
 
 Exit 0 ok, 1 regression, 2 harness failure or unreadable input. A grader failing every run is
 a regression and one miss in three is variance; an invalid run is a harness failure, never a score.
+A repeated reviewer case is judged on its repeat alone; `known_gaps` in the baseline never regress.
 """
 import argparse, datetime, importlib.util, json, pathlib, sys
 from dataclasses import dataclass, field
@@ -15,11 +16,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PF_SCORE_DROP = 0.20
 RV_RATE_DROP = 0.34
 RV_FP_RISE = 1.0
+VF_MAX_WRONG = 1
 PF_MIN_RUNS_FOR_CONSISTENT = 2
 
 DEFAULT_PF_BASELINE = ROOT / "plugins/plan-flow/evals/baseline.json"
 DEFAULT_RV_BASELINE = ROOT / "tests/review-flow/reviewer-evals/baselines/baseline.json"
-ORDER = {"regressed": 0, "harness": 1, "unbaselined": 2, "ok": 3}
+ORDER = {"regressed": 0, "harness": 1, "unbaselined": 2, "known-gap": 3, "ok": 4}
 
 
 @dataclass
@@ -115,6 +117,42 @@ def _rate_drop(field_, cur_n, cur_d, base_n, base_d):
     return None
 
 
+def _cost(summary):
+    return sum(r.get("cost", 0.0) for r in summary.get("rows", {}).values())
+
+
+def case_of(row_key):
+    return row_key.split("/", 1)[0]
+
+
+def regressed_reviewer_cases(summary_path, baseline_path=None):
+    """Names of the reviewer cases with at least one regressed row."""
+    base = _read_json(baseline_path or DEFAULT_RV_BASELINE, missing_ok=True)
+    return sorted({case_of(v.key) for v in compare_rv(base, _read_json(summary_path))
+                   if v.status == "regressed"})
+
+
+def apply_repeat(first, base, repeat):
+    """`first` verdicts, with every row present in the `repeat` summary judged on the repeat alone.
+
+    The first runs are left out of the judgement: they were repeated for looking bad, so pooling
+    them would bias it.
+    """
+    repeated = {v.key: v for v in compare_rv(base, repeat)}
+    out = []
+    for v in first:
+        again = repeated.get(v.key)
+        if again is None:
+            out.append(v)
+            continue
+        runs = repeat["rows"][v.key].get("total", "?")
+        found = "; ".join(again.reasons)
+        reasons = [f"first: {'; '.join(v.reasons) or v.status}",
+                   f"repeat of {runs}: {found}" if found else f"repeat of {runs} passed"]
+        out.append(Verdict(v.harness, v.key, again.status, reasons))
+    return out
+
+
 def compare_rv(base, cur):
     """`base` is the baseline document, `cur` a reviewer `summary.json`.
 
@@ -122,6 +160,7 @@ def compare_rv(base, cur):
     claim_ok are rated over caught runs.
     """
     base_rows = (base or {}).get("rows", {})
+    gaps = (base or {}).get("known_gaps", {})
     out = []
     for key in sorted(cur.get("rows", {})):
         c = cur["rows"][key]
@@ -129,6 +168,12 @@ def compare_rv(base, cur):
         if c.get("invalid", 0) > 0:
             out.append(Verdict("reviewer", key, "harness",
                                [f"invalid {c['invalid']}/{c.get('total', '?')} runs"]))
+            continue
+        if case_of(key) in gaps:
+            reason = gaps[case_of(key)]
+            if c.get("caught") is not None:
+                reason += f"; caught {c['caught']}/{c.get('parsed', 0)}"
+            out.append(Verdict("reviewer", key, "known-gap", [reason]))
             continue
         if b is None:
             out.append(Verdict("reviewer", key, "unbaselined"))
@@ -152,6 +197,24 @@ def compare_rv(base, cur):
         if not reasons and c.get("unparsed", 0) > 0:
             reasons.append(f"unparsed {c['unparsed']}/{c.get('valid', c.get('total', '?'))}")
         out.append(Verdict("reviewer", key, status, reasons))
+    return out
+
+
+def compare_vf(summary):
+    """Verdicts per verifier case. The right answers are known, so there is no baseline."""
+    wrong, reasons = {}, {}
+    for row in summary["rows"]:
+        case, finding = row["finding"].split("/", 1)
+        missed = [str(g) for g in row["got"] if g not in row["expect"]]
+        wrong[case] = wrong.get(case, 0) + len(missed)
+        reasons.setdefault(case, [])
+        if missed:
+            reasons[case].append(f"{finding} wrong {len(missed)}/{row['runs']}: "
+                                 f"{', '.join(sorted(set(missed)))} instead of {' or '.join(row['expect'])}")
+    out = [Verdict("verifier", case, "regressed" if n > VF_MAX_WRONG else "ok", reasons[case])
+           for case, n in sorted(wrong.items())]
+    if summary.get("invalid"):
+        out.append(Verdict("verifier", "(runs)", "harness", [f"{summary['invalid']} invalid run(s)"]))
     return out
 
 
@@ -195,6 +258,7 @@ def write_baselines(args):
     pf_cases, pf_bad, versions = {}, {}, []
     rv_rows, rv_bad = {}, {}
     try:
+        gaps = (_read_json(args.rv_baseline, missing_ok=True) or {}).get("known_gaps", {})
         for path in args.plan_flow:
             result = _read_json(path)
             for name, reasons in pf_harness(result).items():
@@ -204,6 +268,8 @@ def write_baselines(args):
             pf_cases.update(pf_metrics(result))
         for path in args.reviewer:
             for key, row in _read_json(path).get("rows", {}).items():
+                if case_of(key) in gaps:
+                    continue
                 if row.get("invalid", 0) > 0:
                     rv_bad[key] = [f"invalid {row['invalid']}/{row.get('total', '?')} runs"]
                 rv_rows[key] = row
@@ -253,6 +319,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--plan-flow", nargs="*", default=[], metavar="RESULT.json")
     ap.add_argument("--reviewer", nargs="*", default=[], metavar="SUMMARY.json")
+    ap.add_argument("--reviewer-repeat", metavar="SUMMARY.json",
+                    help="a larger run of the cases that regressed in --reviewer")
+    ap.add_argument("--verifier", metavar="SUMMARY.json")
     ap.add_argument("--pf-baseline", default=str(DEFAULT_PF_BASELINE))
     ap.add_argument("--rv-baseline", default=str(DEFAULT_RV_BASELINE))
     ap.add_argument("--summary")
@@ -276,9 +345,17 @@ def main(argv=None):
                            f"cost ${result.get('costUsd', 0.0):.2f}")
         for path in args.reviewer:
             summary = _read_json(path)
-            verdicts += compare_rv(rv_base, summary)
-            cost = sum(r.get("cost", 0.0) for r in summary.get("rows", {}).values())
-            headers.append(f"**reviewer** `{path}`: cost ${cost:.2f}")
+            vs = compare_rv(rv_base, summary)
+            headers.append(f"**reviewer** `{path}`: cost ${_cost(summary):.2f}")
+            if args.reviewer_repeat:
+                repeat = _read_json(args.reviewer_repeat)
+                vs = apply_repeat(vs, rv_base, repeat)
+                headers.append(f"**reviewer repeat** `{args.reviewer_repeat}`: cost ${_cost(repeat):.2f}")
+            verdicts += vs
+        if args.verifier:
+            summary = _read_json(args.verifier)
+            verdicts += compare_vf(summary)
+            headers.append(f"**verifier** `{args.verifier}`: cost ${summary.get('cost', 0.0):.2f}")
     except InputError as e:
         print(e, file=sys.stderr)
         return 2
