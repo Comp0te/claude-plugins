@@ -132,7 +132,63 @@
       "scope_ok": null,
       "claim_ok": null,
       "fp_mean": 0.0
+    },
+    "13-overlooked-caller/defect": {
+      "runs": 3,
+      "caught": 3,
+      "scope_ok": 3,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "13-overlooked-caller/clean": {
+      "runs": 3,
+      "caught": null,
+      "scope_ok": null,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "14-stale-response-guard/defect": {
+      "runs": 3,
+      "caught": 3,
+      "scope_ok": 3,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "14-stale-response-guard/clean": {
+      "runs": 3,
+      "caught": null,
+      "scope_ok": null,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "15-misapplied-brackets/defect": {
+      "runs": 3,
+      "caught": 3,
+      "scope_ok": 3,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "15-misapplied-brackets/clean": {
+      "runs": 3,
+      "caught": null,
+      "scope_ok": null,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "16-flag-resolved-after-use/defect": {
+      "runs": 3,
+      "caught": 3,
+      "scope_ok": 3,
+      "claim_ok": null,
+      "fp_mean": 0.0
+    },
+    "16-flag-resolved-after-use/clean": {
+      "runs": 3,
+      "caught": null,
+      "scope_ok": null,
+      "claim_ok": null,
+      "fp_mean": 0.0
     }
   },
-  "recorded": "2026-12-27"
+  "recorded": "2026-12-28"
 }

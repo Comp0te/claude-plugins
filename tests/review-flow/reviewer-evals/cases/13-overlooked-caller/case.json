@@ -1,0 +1,33 @@
+{
+  "agent": "review-flow:logic-reviewer",
+  "variants": [
+    "defect",
+    "clean"
+  ],
+  "expected": {
+    "any_of": [
+      {
+        "file": "src/session.ts",
+        "lines": [
+          3,
+          8
+        ]
+      },
+      {
+        "file": "src/cache.ts",
+        "lines": [
+          9,
+          12
+        ],
+        "keywords": [
+          "session"
+        ]
+      }
+    ],
+    "keywords": [
+      "second"
+    ],
+    "scope": "introduced"
+  },
+  "allowed": []
+}

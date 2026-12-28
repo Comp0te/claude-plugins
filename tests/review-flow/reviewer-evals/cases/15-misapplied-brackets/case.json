@@ -1,0 +1,23 @@
+{
+  "agent": "review-flow:logic-reviewer",
+  "variants": [
+    "defect",
+    "clean"
+  ],
+  "expected": {
+    "any_of": [
+      {
+        "file": "src/fee.ts",
+        "lines": [
+          5,
+          13
+        ]
+      }
+    ],
+    "keywords": [
+      "tier"
+    ],
+    "scope": "introduced"
+  },
+  "allowed": []
+}

@@ -1,0 +1,25 @@
+{
+  "agent": "review-flow:logic-reviewer",
+  "variants": [
+    "defect",
+    "clean"
+  ],
+  "expected": {
+    "any_of": [
+      {
+        "file": "src/prepare-label.ts",
+        "lines": [
+          11,
+          14
+        ]
+      }
+    ],
+    "keywords": [
+      "depotName",
+      "depot name",
+      "name"
+    ],
+    "scope": "introduced"
+  },
+  "allowed": []
+}

@@ -158,6 +158,7 @@
     "source": "shared/review-flow/settle-quantifiers.md",
     "targets": [
       "plugins/review-flow/agents/deletion-check.md",
+      "plugins/review-flow/agents/logic-reviewer.md",
       "plugins/review-flow/agents/pr-test-analyzer.md",
       "plugins/review-flow/agents/silent-failure-hunter.md",
       "plugins/review-flow/agents/type-design-analyzer.md"
@@ -167,6 +168,7 @@
     "source": "shared/review-flow/finding-record.md",
     "targets": [
       "plugins/review-flow/agents/deletion-check.md",
+      "plugins/review-flow/agents/logic-reviewer.md",
       "plugins/review-flow/agents/pr-test-analyzer.md",
       "plugins/review-flow/agents/silent-failure-hunter.md",
       "plugins/review-flow/agents/type-design-analyzer.md"

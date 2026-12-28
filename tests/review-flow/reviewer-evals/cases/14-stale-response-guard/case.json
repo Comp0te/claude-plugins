@@ -1,0 +1,25 @@
+{
+  "agent": "review-flow:logic-reviewer",
+  "variants": [
+    "defect",
+    "clean"
+  ],
+  "expected": {
+    "any_of": [
+      {
+        "file": "src/search-store.ts",
+        "lines": [
+          22,
+          26
+        ]
+      }
+    ],
+    "keywords": [
+      "ticket",
+      "stale",
+      "latest"
+    ],
+    "scope": "introduced"
+  },
+  "allowed": []
+}
