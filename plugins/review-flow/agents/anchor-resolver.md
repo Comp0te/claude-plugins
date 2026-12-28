@@ -3,6 +3,7 @@ name: anchor-resolver
 description: Resolves review findings to GitHub inline-comment anchors by computing each cited file:line against a PR's combined diff. Returns a compact table saying whether each line was added by the PR, is unchanged context inside a hunk, or falls outside every hunk and cannot be anchored. Spawned by /pr-recheck for the new head, and by /pr-review and /pr-publish when no hunk map can be used.
 model: haiku
 effort: low
+maxTurns: 75
 omitClaudeMd: true
 color: yellow
 tools:

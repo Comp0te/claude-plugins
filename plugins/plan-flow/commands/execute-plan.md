@@ -101,6 +101,9 @@ else's call. Stop and bring it to the plan's author.
   your tooling lets you choose one. If the third result still has a defect, or a defect comes
   back after a re-dispatch fixed it, stop and bring the author what each attempt returned — a
   task that keeps failing the same way is usually a plan problem, not an executor one.
+- **The report is marked partial:** the executor reached its turn limit, and the task is not done
+  even though its status says `completed`. Send it one `SendMessage` to continue. If it stops at
+  the limit again, or cannot be continued, stop and bring the author what is on disk.
 - **The report quotes gate output (typecheck/lint/test):** read it, but do not re-run those
   gates. Run the project's full gate once, at the end of the feature, not after every task.
 - **Review the diff, not the tree.** The returned report plus `git diff` is the review surface;

@@ -3,6 +3,7 @@ name: extractor
 description: Use when a Figma URL or node needs to be read for implementation — returns a compact, token-mapped spec in the project's own code vocabulary rather than dumping raw design output into the caller's context, or downloads and verifies image and vector assets. Give it the link or node ids and what the design is for; it returns the spec plus the paths of the screenshots it downloaded.
 model: sonnet
 effort: medium
+maxTurns: 75
 color: purple
 memory: project
 tools: Read, Write, Grep, Glob, Bash, Skill, ToolSearch, mcp__plugin_figma_figma__create_session, mcp__plugin_figma_figma__get_metadata, mcp__plugin_figma_figma__get_screenshot, mcp__plugin_figma_figma__get_design_context, mcp__plugin_figma_figma__get_variable_defs, mcp__plugin_figma_figma__get_code_connect_map, mcp__plugin_figma_figma__get_comments, mcp__plugin_figma_figma__get_interaction_context, mcp__plugin_figma_figma__download_assets

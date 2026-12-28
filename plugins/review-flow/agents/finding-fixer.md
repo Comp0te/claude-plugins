@@ -3,6 +3,7 @@ name: finding-fixer
 description: Fixes review findings from a branch handoff file on the user's own branch. Confirms each finding against the code before touching anything, writes a failing test first for a behavioural defect, makes the smallest change that closes the mechanism, and returns fixed / rejected / deferred per finding. Never commits. Spawned by /review-and-fix with the handoff path and the finding ids.
 model: sonnet
 effort: medium
+maxTurns: 75
 color: orange
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
