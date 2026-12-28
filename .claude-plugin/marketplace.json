@@ -18,14 +18,14 @@
     },
     {
       "name": "pr-tickets",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "description": "Triage the findings a review deliberately left unposted — pre-existing problems and deferred work — and turn the ones worth tracking into Jira issues, after verifying each against the base branch.",
       "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
       "source": "./plugins/pr-tickets"
     },
     {
       "name": "dependabot-triage",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "description": "Triage a repository's Dependabot surface: malware alerts, open PRs categorized by risk against how the repository uses the dependency, alerts that have no PR, and the published release audited with the repository's own gate. Merges the safe PRs, closes unwanted ones, and ends with the order in which releases are needed.",
       "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
       "source": "./plugins/dependabot-triage"
@@ -39,21 +39,21 @@
     },
     {
       "name": "figma-flow",
-      "version": "0.3.3",
+      "version": "0.3.4",
       "description": "Reads a Figma node for implementation and returns a compact spec expressed in the project's own code vocabulary — tokens, components and icons from the project's design-mapping document — instead of dumping raw design-tool output into the caller's context. Also downloads and verifies image and vector assets.",
       "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
       "source": "./plugins/figma-flow"
     },
     {
       "name": "ui-verifier-mobile",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "description": "Verifies UI changes in a running React Native app against a caller-supplied checklist: drives the simulator or emulator, measures what it sees, captures screenshots, and returns a pass/fail report with evidence. Reports findings only and never modifies code.",
       "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
       "source": "./plugins/ui-verifier-mobile"
     },
     {
       "name": "ui-verifier-web",
-      "version": "0.7.1",
+      "version": "0.7.2",
       "description": "Verifies UI changes in a running web app or browser extension against a caller-supplied checklist: drives the browser, measures what it sees, captures screenshots, and returns a pass/fail report with evidence. Reports findings only and never modifies code.",
       "author": { "name": "Dmytro Vynnyk", "email": "simbiatoff@gmail.com" },
       "source": "./plugins/ui-verifier-web"
