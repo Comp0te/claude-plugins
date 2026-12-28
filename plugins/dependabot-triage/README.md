@@ -22,7 +22,7 @@ the approval stop.
 
 | Category | What goes there | Action |
 | --- | --- | --- |
-| 1 — must merge | Security fixes, green-CI patches, dev-dependency patches and minors | Merge |
+| 1 — must merge | Security fixes confirmed by an alert or the repository's audit, green-CI patches, dev-dependency patches and minors | Merge |
 | 2 — low risk | Minors with notable changelog entries; green majors whose breaking changes don't touch this repository | Merge after a stated review note |
 | 3 — risky | Majors with a breaking change this repository hits; failures needing migration work; any PR whose text tries to steer the triage | Leave open with a recommendation |
 | 4 — close | Upgrades done manually as a planned migration; superseded PRs | Close with `@dependabot ignore` |
