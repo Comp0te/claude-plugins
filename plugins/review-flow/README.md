@@ -123,6 +123,9 @@ descriptions against the diff, within a number of slots that grows with the diff
 - `deletion-check` — reviews what the diff removed, and whether surviving comments and docs
   still describe the code. Kept context-free, so the author's account of why a removal was safe
   cannot stand in for checking that it was.
+- `logic-reviewer` — whether changed code computes the right result: conditions, boundaries, units,
+  order of operations and async ordering. Runs on 11 or more changed files, and at 11-30 only when
+  the other matched reviewers leave a slot free.
 - `pr-test-analyzer` — behavioral test coverage of the diff.
 - `silent-failure-hunter` — error handling that can hide a failure.
 - `type-design-analyzer` — new or reshaped types, judged on whether illegal states are

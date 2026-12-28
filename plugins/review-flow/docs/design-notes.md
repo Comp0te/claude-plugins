@@ -16,3 +16,4 @@ command reads this file: the commands carry the rule and its reason, this file c
 | One defect per comment | `pr-publish` | In the longest comment sent, a second defect folded into it was about a third of the text. |
 | One comment for three or more Mediums of one class | `pr-publish` | On one pull request, the test-quality class was 9 of 18 Mediums. |
 | Error handling wins the tie on a re-check | `pr-recheck` | The opposite choice in `pr-review` was made by counting initial diffs. Incremental diffs have not been counted. |
+| The logic reviewer runs from 11 files up and displaces nobody | roster block | On eight past branch reviews, one run each, it reported 15 findings: 10 already recorded, 4 new and real, 1 false. The new ones were on branches of 19-28 files. It also missed logic problems the other reviewers had recorded. Mean cost $1.15, 72 seconds. |

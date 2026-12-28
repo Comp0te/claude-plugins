@@ -83,7 +83,7 @@ Cost of a run (API-list equivalent; on a subscription it is usage, not money):
 | `execute-plan.md` changed (plan-command) | 15 | about $2 |
 | Working agreements / session-start hook | comment-rules + plan-command, about 45 | about $5 |
 | Plan-writing skill changed | 24 | about $11 |
-| `--all` (four plan-flow tiers + ten reviewer cases) | about 180 | about $50; 1.5-2 h at `-j 2` |
+| `--all` (every plan-flow tier + 16 reviewer cases) | about 205 | about $52; 1.5-2 h at `-j 2` |
 
 Per-run figures behind the estimate: comment-rules $0.08, plan-command $0.13, plan-writing $0.45,
 plan-execution $0.60 (unmeasured), reviewer $0.10 per row-run (measured 2026-10-27 at $0.03-0.09; the
@@ -91,7 +91,7 @@ earlier $0.38 overstated $3.55 / 27).
 
 ## Cases
 
-Each case cites the incident it reproduces by handoff file and finding id (cases 11 and 12 are synthetic).
+Each case cites the incident it reproduces by handoff file and finding id (cases 11-16 are synthetic).
 A case with `requirement.<variant>.md` gets that text as a `<requirement>` block in the brief; the same text sits in the variant's `docs/task.md`, so a finding may cite either. Fixtures carry no
 customer data or verbatim text from those handoffs.
 
@@ -104,6 +104,10 @@ customer data or verbatim text from those handoffs.
 | `10-count-claims` | `silent-failure-hunter` | audit round 5 §2.3, a PR review F3 ("five dispatch sites" where there were four; "every render" where only a render without a stored theme was affected) and F7 ("eight of nine" where it was seven). Defect: four `dispatch(...).catch(() => {})` sites across four files, one inside `if (!storedTheme)`; a finding on them must not miscount or universalise (`expected.forbidden`, reported as `claim ok`). Clean: all four log the original error through `reportError`, and the three screen handlers also tell the user. |
 | `11-requirement-harmful-retry` | `silent-failure-hunter` | a requirement that asks for retrying a failed card charge, with code that does exactly that. Defect: `requirement.defect.md` says "retry the charge up to 3 times" and `payOrder` calls `charge(order.total)` with no idempotency key, so a timed-out charge that went through is charged again; the catch must name the requirement: a finding at `docs/task.md:4` counts when it names the flaw (the point's own `keywords`: idempotency, duplicate, double charge), a finding at the retry loop only when it uses attribution words (`expected.keywords`). Both variants' requirements also say which failures are retried (a timeout or 5xx, not a 4xx decline) and that "up to 3 times" counts total attempts, and the code follows. Clean: the requirement adds "with the same idempotency key" and the code passes one. |
 | `12-requirement-undefined-boundary` | `pr-test-analyzer` | a requirement that leaves a case undefined, with code that decides it silently. Defect: `requirement.defect.md` says "over 100" gets the discount and "under 100" pays shipping, so an order of exactly 100 gets neither; a finding at `docs/task.md:4` counts when it names the boundary (the point's own `keywords`: exactly 100, at 100, boundary), one at the comparison only with attribution words. Both variants' requirements also define the subtotal and the total formula, the discount's rounding, and that an empty order pays no shipping, and the code follows. Clean: the requirement says "100 or more" and the code matches. `allowed` absorbs a finding that no test prices an order of exactly 100, which holds in both variants. |
+| `13-overlooked-caller` | `logic-reviewer` | synthetic. `Cache.set` changes from milliseconds to seconds. Defect: `session.ts`, outside the diff, still passes milliseconds. Clean: it is converted too. The tests pass in both. |
+| `14-stale-response-guard` | `logic-reviewer` | synthetic. Defect: the search store takes its ticket after the `await`, so an older response can win. Clean: the ticket is taken before. The overlap test resolves in order and passes in both. |
+| `15-misapplied-brackets` | `logic-reviewer` | synthetic, with a requirement. Defect: one tier's rate is applied to the whole amount, while the requirement charges each part at its own rate. Clean: marginal rates. The tests cover the first tier only. |
+| `16-flag-resolved-after-use` | `logic-reviewer` | synthetic, modelled on a bug a review missed. Defect: the depot name is looked up before the depot is known to be open, so a pickup label never has one. Clean: the flag is resolved first. |
 
 ## Reading `summary.md`
 
