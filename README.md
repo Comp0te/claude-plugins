@@ -119,9 +119,14 @@ If the bump changes a skill, agent, command, hook or the working agreements of `
 It diffs against the plugin's last release tag, shows what it will run and roughly what it
 costs, runs it, and exits non-zero on a regression or a run that could not finish.
 
-To release a bump, push it, then tag it and publish its notes:
+Every change reaches `main` through a pull request with signed commits and passing checks. To
+release a bump, merge its pull request, then tag it from `main` and publish its notes:
 
 ```bash
+git push -u origin <branch> && gh pr create
+gh pr checks --watch
+gh pr merge --merge --delete-branch            # a rebase merge drops the signatures
+git switch main && git pull
 claude plugin tag plugins/<name> --push        # creates <name>--v<version>
 gh release create <name>--v<version> --title "<name> <version>" --notes "<what changed, what to do>"
 ```
