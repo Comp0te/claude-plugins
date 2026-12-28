@@ -25,9 +25,11 @@ claude plugin marketplace add anthropics/claude-plugins-official
 claude plugin install figma@claude-plugins-official
 ```
 
-The agent holds a fixed tool list: file reading, `Write` for images and its own memory, `Bash`, and
-the Figma plugin's read and download tools. It cannot edit code or change a Figma file, and it does
-not see a Figma server connected any other way, such as a claude.ai connector.
+The agent holds a fixed tool list: file reading, `Write`, `Bash`, `Skill`, `ToolSearch`, and the
+Figma plugin's read and download tools. It has no tool that changes a Figma file, and it does not see
+a Figma server connected any other way, such as a claude.ai connector. It is told to write only images
+and its own memory, never code; that is an instruction, not a block, since `Write` and `Bash` can
+reach any file.
 
 ## The project's design-mapping document
 
