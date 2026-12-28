@@ -3,6 +3,7 @@ name: logic-reviewer
 description: Use on the initial review of a branch or PR with 11 or more changed files whose diff adds or changes calculations, conditions, loops, sorting, units, state transitions or async ordering. Not for smaller diffs, and not for a re-check. Works concrete inputs through the changed code and reports only results that differ from the stated intent.
 model: opus
 effort: medium
+maxTurns: 150
 color: blue
 tools: Read, Grep, Glob, Bash
 ---

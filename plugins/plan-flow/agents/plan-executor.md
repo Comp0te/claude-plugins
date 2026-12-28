@@ -3,6 +3,7 @@ name: plan-executor
 description: Use to implement an approved plan (or one scoped step of it) written by the main agent — give it the plan file path, the task's line range, and which step(s) to execute. It writes the code, runs the project checks, and reports a diff summary. Use after plan approval so implementation runs against a frozen contract in a context scoped to one task.
 model: sonnet
 effort: medium
+maxTurns: 75
 color: blue
 tools: Bash, Read, Write, Edit, ToolSearch, mcp__plugin_context7_context7__resolve-library-id, mcp__plugin_context7_context7__query-docs
 ---

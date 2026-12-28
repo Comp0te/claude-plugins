@@ -4,6 +4,7 @@ description: React Native performance reviewer. Use when the diff touches lists 
 tools: Read, Grep, Glob, Bash
 model: sonnet
 effort: high
+maxTurns: 150
 color: orange
 ---
 
