@@ -85,3 +85,8 @@ shared.
 Dispatch this agent as `ui-verifier-mobile:ui-verifier-mobile` with a checklist. An agent that
 arrives from a plugin is addressed with its plugin prefix, not its bare name. There is nothing
 else to wire up.
+
+The plugin's hook needs `python3`. It refuses two things, and only for this agent: installing or
+upgrading a tool, and lifting the Bash sandbox for an `agent-device` command chained with others. Sandbox
+exclusions match a command by its name, so a chained call misses them; run on its own, it does not
+need the sandbox lifted.

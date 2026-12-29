@@ -1,0 +1,17 @@
+{
+  "description": "Refuses a Write by the extractor agent that is not an image, a temporary file or its own memory. Other agents and the main conversation are not affected.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/agent-rules.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

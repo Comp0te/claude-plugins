@@ -139,7 +139,9 @@ To work against a local clone, add it as the marketplace instead of the GitHub r
 
 Text shared between commands and agents lives in `shared/` and is copied between
 `<!-- shared:NAME -->` markers by `scripts/sync-shared.py` (`shared/blocks.json` maps each block to
-its targets). Edit the source in `shared/`, never the copy, then run the sync.
+its targets). A whole file several plugins need, such as the hook module behind their agent rules, is
+copied the same way from `shared/files.json`. Edit the source in `shared/`, never the copy, then run
+the sync.
 
 CI ([`.github/workflows/checks.yml`](.github/workflows/checks.yml)) runs every check that costs
 nothing — the shared-block sync, the structure and hunk-map checkers, every unit-test suite,

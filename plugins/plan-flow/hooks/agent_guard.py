@@ -1,0 +1,202 @@
+"""Rules for one subagent: the parts every plugin's `hooks/agent-rules.py` needs.
+Edit shared/hooks/agent_guard.py, never a copy, then run scripts/sync-shared.py.
+Best effort: a command run from inside another program is not seen."""
+import json, os, re, sys
+
+HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
+ASSIGN = re.compile(r"[A-Za-z_]\w*=")
+VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
+TEMP = re.compile(r"^(/private)?/(tmp|var/folders)(/|$)|\$\{?TMPDIR\b|mktemp")
+
+GIT_GLOBAL_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path"}
+GIT_CHANGES = {"commit", "push", "pull", "merge", "rebase", "cherry-pick", "revert", "reset",
+               "checkout", "switch", "restore", "stash", "clean", "add", "rm", "mv", "am", "apply",
+               "tag", "branch", "worktree", "update-ref", "update-index", "symbolic-ref", "read-tree",
+               "filter-branch", "bisect"}
+BRANCH_LISTS = {"-a", "--all", "-r", "--remotes", "-l", "--list", "--contains", "--no-contains",
+                "--merged", "--no-merged", "--points-at"}
+BRANCH_CHANGES = {"-d", "-D", "-m", "-M", "-c", "-C", "-f", "-u", "--delete", "--move", "--copy",
+                  "--force", "--set-upstream-to", "--unset-upstream", "--edit-description"}
+
+
+def lift_heredocs(command):
+    """Replace each heredoc body with a marker, so quotes in the text cannot end a shell word."""
+    bodies, out, lines = [], [], command.split("\n")
+    i = 0
+    while i < len(lines):
+        line, pending = lines[i], []
+
+        def mark(m):
+            pending.append((bool(m.group(1)), m.group(3), len(bodies) + len(pending)))
+            return " __HEREDOC%d__" % pending[-1][2]
+
+        out.append(HEREDOC.sub(mark, line))
+        i += 1
+        for dash, end, _ in pending:
+            body = []
+            while i < len(lines) and (lines[i].lstrip("\t") if dash else lines[i]) != end:
+                body.append(lines[i])
+                i += 1
+            i += 1
+            bodies.append("\n".join(body))
+    return "\n".join(out), bodies
+
+
+def split(command):
+    """Split into simple commands, each a list of unquoted words."""
+    commands, words, word, quote, i = [], [], None, "", 0
+    while i < len(command):
+        c = command[i]
+        if quote:
+            if c == quote:
+                quote = ""
+            elif c == "\\" and quote == '"' and command[i + 1:i + 2] in ('"', "\\", "$", "`"):
+                i += 1
+                word += command[i]
+            else:
+                word += c
+        elif c == "\\":
+            i += 1
+            if command[i:i + 1] != "\n":
+                word = (word or "") + command[i:i + 1]
+        elif c in "'\"":
+            quote, word = c, word or ""
+        elif c == "&" and (command[i - 1:i] == ">" or command[i + 1:i + 2] == ">"):
+            word = (word or "") + c  # `2>&1` and `&>` redirect; they do not end the command
+        elif c in " \t\n;&|()":
+            if word is not None:
+                words.append(word)
+                word = None
+            if c not in " \t" and words:
+                commands.append(words)
+                words = []
+        else:
+            word = (word or "") + c
+        i += 1
+    if word is not None:
+        words.append(word)
+    return commands + [words] if words else commands
+
+
+def strip_prefix(words):
+    """Return (assignments, words) without leading assignments and transparent wrappers."""
+    assigns = []
+    while words:
+        if ASSIGN.match(words[0]):
+            assigns.append(words[0])
+        elif words[0] not in ("env", "command", "nohup", "time", "export"):
+            break
+        words = words[1:]
+    return assigns, words
+
+
+def git_call(args, cwd):
+    """Resolve git's global options: (directory, subcommand and its arguments)."""
+    while args and args[0].startswith("-"):
+        if args[0] in GIT_GLOBAL_VALUE:
+            if args[0] == "-C":
+                cwd = os.path.join(cwd, "".join(args[1:2]))
+            args = args[1:]
+        args = args[1:]
+    return cwd, args
+
+
+def calls(command, cwd, known=None):
+    """Yield (program, args, directory) for each simple command, following variables set in the
+    same command and the script given to `sh -c`."""
+    known = dict(known or {})
+    if "mktemp" in command:
+        known[""] = "mktemp"
+
+    def expand(word):
+        return VARIABLE.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), word)
+
+    for words in split(lift_heredocs(command)[0]):
+        assigns, words = strip_prefix(words)
+        for a in assigns:
+            name, _, value = a.partition("=")
+            # An unquoted `x=$(mktemp -d)` is split at the parenthesis and leaves a bare `$`.
+            known[name] = known.get("", "$") if value == "$" else expand(value)
+        if not words:
+            continue
+        words = expand(words[0]).split() + [expand(w) for w in words[1:]]
+        if not words:
+            continue
+        program, args = os.path.basename(words[0]), words[1:]
+        if program == "cd" and args:
+            cwd = args[0] if TEMP.search(args[0]) else os.path.join(cwd, os.path.expanduser(args[0]))
+        elif program in ("sh", "bash", "zsh") and any(re.fullmatch(r"-\w*c", a) for a in args[:-1]):
+            at = next(i for i, a in enumerate(args) if re.fullmatch(r"-\w*c", a))
+            yield from calls(args[at + 1], cwd, known)
+        elif program == "git":
+            where, args = git_call(args, cwd)
+            yield program, args, where
+        else:
+            yield program, args, cwd
+
+
+def changes_git(args):
+    sub, rest = args[0], args[1:]
+    flags = {a.partition("=")[0] for a in rest if a.startswith("-")}
+    names = [a for a in rest if not a.startswith("-")]
+    if sub not in GIT_CHANGES:
+        return False
+    if sub in ("stash", "worktree"):
+        return names[:1] not in (["list"], ["show"])
+    if sub == "tag":
+        return bool(names) and not flags & {"-l", "--list", "--contains", "--points-at", "--merged"}
+    if sub == "branch":
+        return bool(flags & BRANCH_CHANGES or (names and not flags & BRANCH_LISTS))
+    if sub == "apply":
+        # Without these flags it only edits files, which the agent may do anyway.
+        return bool(flags & {"--index", "--cached", "-3", "--3way"})
+    if sub in ("add", "rm", "mv", "clean"):
+        return not flags & {"-n", "--dry-run"}
+    return True
+
+
+def no_git_changes(program, args, where, also=()):
+    if program == "git" and args and not TEMP.search(where) \
+            and (args[0] in also or changes_git(args)):
+        return ("this agent must not change git state (`git %s`). Leave the changes in the working "
+                "tree and report what should be committed. To compare with the committed version, "
+                "use `git show HEAD:<path>` or extract `git archive HEAD` into $TMPDIR." % args[0])
+
+
+INSTALL_REASON = ("this agent must not install or upgrade tools. Stop and report what is missing and "
+                  "the exact command the user would run.")
+
+
+def no_tool_install(program, args, where):
+    words = [a for a in args if not a.startswith("-")]
+    everywhere = {"-g", "--global"} & set(args) or words[:1] == ["global"]
+    installs = {"install", "i", "add", "update", "upgrade", "up"}
+    if (program in ("npm", "pnpm", "yarn", "bun") and everywhere and installs & set(words[:2])) \
+            or (program == "brew" and words[:1] in (["install"], ["upgrade"], ["reinstall"])) \
+            or (program in ("npx", "bunx") and words[:2] == ["skills", "add"]):
+        return INSTALL_REASON
+
+
+def first_reason(command, cwd, *rules):
+    """Return the first reason a rule gives for a simple command in `command`, or None."""
+    for call in calls(command, cwd):
+        for rule in rules:
+            reason = rule(*call)
+            if reason:
+                return reason
+    return None
+
+
+def run(check):
+    """Hook entry point. `check(agent, tool, tool_input, cwd)` returns a reason to refuse, or None."""
+    try:
+        event = json.load(sys.stdin)
+        reason = event.get("agent_type") and check(
+            event["agent_type"], event["tool_name"], event["tool_input"],
+            event.get("cwd") or os.getcwd())
+    except Exception:
+        return  # a fault in the hook must not block the call
+    if reason:
+        json.dump({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "deny",
+            "permissionDecisionReason": reason}}, sys.stdout)

@@ -193,5 +193,34 @@ class SyncSharedTests(unittest.TestCase):
         self.assertEqual(first, second)
 
 
+class SyncFilesTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.root = pathlib.Path(self._tmp.name)
+        _write(self.root, "shared/files.json",
+               json.dumps({"shared/a.py": ["plugins/x/a.py", "plugins/y/a.py"]}))
+        _write(self.root, "shared/a.py", "new\n")
+        self.stale = _write(self.root, "plugins/x/a.py", "old\n")
+        self.missing = _write(self.root, "plugins/y/a.py", "")
+        self.missing.unlink()
+
+    def test_check_reports_and_writes_nothing(self):
+        self.assertEqual(ss.sync_files(self.root, check=True),
+                         ["out of sync: plugins/x/a.py [shared/a.py]",
+                          "out of sync: plugins/y/a.py [shared/a.py]"])
+        self.assertEqual(self.stale.read_text(), "old\n")
+        self.assertFalse(self.missing.exists())
+
+    def test_sync_makes_the_copies_match(self):
+        self.assertEqual(ss.sync_files(self.root, check=False), [])
+        self.assertEqual((self.stale.read_text(), self.missing.read_text()), ("new\n", "new\n"))
+        self.assertEqual(ss.sync_files(self.root, check=True), [])
+
+    def test_missing_source(self):
+        (self.root / "shared/a.py").unlink()
+        self.assertEqual(ss.sync_files(self.root, check=False), ["source missing: shared/a.py"])
+
+
 if __name__ == "__main__":
     unittest.main()

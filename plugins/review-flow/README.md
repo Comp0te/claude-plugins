@@ -126,6 +126,14 @@ that has none.
 - The [GitHub CLI](https://cli.github.com/) (`gh`), authenticated for the repository under review:
   `brew install gh` (or see its install page), then `gh auth login`.
 - `awk` — the PR commands use `scripts/hunk-map.awk` to map cited lines onto the PR's diff.
+- `python3` — runs the hook below. Without it, the agents' own instructions are the only guard.
+
+## What the hook refuses
+
+`hooks/agent-rules.py` checks the Bash commands of two agents and leaves everyone else alone.
+`finding-fixer` cannot run git commands that change state, so it cannot commit, stash or discard your
+work. `anchor-resolver` cannot do that either, and can only read from GitHub. Neither check sees a
+command run from inside another script.
 
 ## When it runs code
 

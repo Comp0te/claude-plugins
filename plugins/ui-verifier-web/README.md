@@ -61,3 +61,6 @@ in this plugin is a starting skeleton for authoring one from scratch.
 Dispatch this agent as `ui-verifier-web:ui-verifier-web` with a checklist. An agent that arrives
 from a plugin is addressed with its plugin prefix, not its bare name. There is nothing else to
 wire up.
+
+The plugin's hook needs `python3`. It refuses two things, and only for this agent: installing or
+upgrading a tool, and `agent-browser close --all`, which would end other agents' browsers.

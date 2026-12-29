@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Copy shared/ block sources into every command/agent file that embeds them.
+"""Copy shared/ sources into the plugins: text blocks, and whole files.
 
 Reads shared/blocks.json (block name -> source file -> target files) and writes
 each source between that block's <!-- shared:NAME --> / <!-- /shared:NAME -->
 markers in every target. With --check, reports drift on stderr instead of
 writing. Validation of every block runs before any write: if any problem is
-found, nothing is written.
+found, nothing is written. shared/files.json maps a source to the plugin files
+that are exact copies of it.
 """
 import json
 import pathlib
@@ -90,9 +91,28 @@ def sync(root: pathlib.Path, check: bool) -> list[str]:
     return problems
 
 
+def sync_files(root: pathlib.Path, check: bool) -> list[str]:
+    """Return problems; without check, make every listed copy match its source."""
+    problems = []
+    for source_rel, targets in json.loads((root / "shared/files.json").read_text()).items():
+        source = root / source_rel
+        if not source.is_file():
+            problems.append(f"source missing: {source_rel}")
+            continue
+        for target_rel in targets:
+            target = root / target_rel
+            if target.is_file() and target.read_bytes() == source.read_bytes():
+                continue
+            if check:
+                problems.append(f"out of sync: {target_rel} [{source_rel}]")
+            else:
+                target.write_bytes(source.read_bytes())
+    return problems
+
+
 def main():
     check = "--check" in sys.argv[1:]
-    problems = sync(ROOT, check)
+    problems = sync(ROOT, check) + sync_files(ROOT, check)
     for problem in problems:
         print(problem, file=sys.stderr)
     return 1 if problems else 0

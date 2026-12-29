@@ -28,8 +28,8 @@ claude plugin install figma@claude-plugins-official
 The agent holds a fixed tool list: file reading, `Write`, `Bash`, `Skill`, `ToolSearch`, and the
 Figma plugin's read and download tools. It has no tool that changes a Figma file, and it does not see
 a Figma server connected any other way, such as a claude.ai connector. It is told to write only images
-and its own memory, never code; that is an instruction, not a block, since `Write` and `Bash` can
-reach any file.
+its own memory and temporary files, never code. A hook refuses any other `Write` (it needs `python3`);
+for `Bash`, which can also reach any file, it is an instruction and not a block.
 
 ## The project's design-mapping document
 
