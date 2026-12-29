@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
 """Test-lock hook: once a test file written this session has been seen failing, an edit that
 changes its existing lines asks the user first. Set PLAN_FLOW_TEST_LOCK=off to disable it."""
-import difflib, fcntl, json, os, re, stat, sys, tempfile
+import fcntl, json, os, re, stat, sys, tempfile
 
 DEFAULT_FILES = (r"(^|/)(__tests__|tests?|[^/]*[-_]tests?|[^/]*Tests|src/[a-z][A-Za-z]*Test)/"
                  r"|\.(test|spec)\.[^/]+$|(^|/)test_[^/]+\.py$|_test\.(py|go|dart)$|_spec\.rb$")
 # A task or goal named after tests, as a word of its own: not `-Dtest=`, `:test-utils:`, `latest`.
-_GOAL = r"\b[^|;&]*?(?<![\w.=-])"
+_GOAL = r"\b[^|;&]{0,500}?(?<![\w.=-])"
 DEFAULT_RUNNERS = (r"\b(jest|vitest|mocha|ava|pytest|unittest|rspec|phpunit|tox"
                    r"|(go|cargo|swift|dotnet|flutter|dart( run)?|mix|deno|artisan) test"
                    r"|flutter drive|(rails|rake) test(:\S+)?|manage\.py test|fastlane (scan|test)"
-                   r"|xcodebuild\b.*\btest"
+                   r"|xcodebuild\b.{0,1000}?\btest"
                    r"|gradlew?" + _GOAL + r"(?!assemble|compile)(test\w*|\w*Tests?)(?![-\w:])"
                    r"|mvnw?" + _GOAL + r"(test|verify|integration-test)(?![-\w:=])"
                    r"|(make|just)" + _GOAL + r"tests?"
                    r"|(npm|pnpm|yarn|bun)( run)? test(:\S+)?)\b")
 QUOTED = re.compile(r"'[^']*'|\"[^\"]*\"")
+MAX_FILE = 2_000_000  # bytes; a larger test file is treated as changed
 EXIT = re.compile(r"Exit code (\d+)")
 
 
@@ -42,8 +43,8 @@ def is_red_test_run(command, error, is_interrupt):
 def only_inserts(old, new):
     if not old:
         return False
-    ops = difflib.SequenceMatcher(None, old.split("\n"), new.split("\n"), autojunk=False)
-    return all(tag in ("equal", "insert") for tag, *_ in ops.get_opcodes())
+    rest = iter(new.split("\n"))
+    return all(line in rest for line in old.split("\n"))  # `in` consumes, so order counts
 
 
 def state_path(session_id):
@@ -97,6 +98,8 @@ def inserts_only(tool, inp, path):
     """Edits are applied to the file on disk first: an old_string covering part of a line can
     otherwise split that line while looking like a pure insertion."""
     try:
+        if not os.path.isfile(path) or os.path.getsize(path) > MAX_FILE:
+            return False
         with open(path, encoding="utf-8") as f:
             before = f.read()
     except OSError:
