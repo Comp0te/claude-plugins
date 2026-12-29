@@ -109,26 +109,31 @@ def agent_tools(path):
     return None
 
 
-# review-flow agents only report: none may spawn, and only the fixer may write.
-# The verifiers judge from source alone. The reviewers keep Bash for `verified:` evidence.
-REVIEW_FLOW_FORBIDDEN = {"Agent", "Task", "Write", "Edit", "NotebookEdit"}
-REVIEW_FLOW_WRITERS = {"finding-fixer": {"Write", "Edit"}}
-REVIEW_FLOW_NO_BASH = {"finding-gate-verifier", "fix-verifier"}
+# Plugin agents report unless named here: none may spawn, and only these may write.
+AGENT_FORBIDDEN = {"Agent", "Task", "Write", "Edit", "NotebookEdit"}
+AGENT_WRITERS = {
+    "finding-fixer": {"Write", "Edit"},
+    "plan-executor": {"Write", "Edit"},
+    "extractor": {"Write"},
+}
+# These judge from source alone. The reviewers keep Bash for `verified:` evidence.
+AGENT_NO_BASH = {"finding-gate-verifier", "fix-verifier"}
 
 
 def check_agent_tools(problems, paths=None):
     if paths is None:
-        paths = sorted(PLUGINS.glob("review-flow/agents/*.md"))
+        paths = sorted(PLUGINS.glob("*/agents/*.md"))
     for path in paths:
+        name = f"{path.parent.parent.name}/{path.name}"
         tools = agent_tools(path)
         if tools is None:
-            problems.append(f"review-flow agent has no tools field, so inherits all: {path.name}")
+            problems.append(f"agent has no tools field, so inherits all: {name}")
             continue
-        forbidden = REVIEW_FLOW_FORBIDDEN - REVIEW_FLOW_WRITERS.get(path.stem, set())
+        forbidden = AGENT_FORBIDDEN - AGENT_WRITERS.get(path.stem, set())
         for tool in sorted(forbidden.intersection(tools)):
-            problems.append(f"review-flow agent granted {tool}: {path.name}")
-        if path.stem in REVIEW_FLOW_NO_BASH and "Bash" in tools:
-            problems.append(f"review-flow verifier granted Bash: {path.name}")
+            problems.append(f"agent granted {tool}: {name}")
+        if path.stem in AGENT_NO_BASH and "Bash" in tools:
+            problems.append(f"verifier agent granted Bash: {name}")
 
 
 def check_cross_references(problems):

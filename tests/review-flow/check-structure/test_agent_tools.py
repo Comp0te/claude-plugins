@@ -1,8 +1,9 @@
-"""Tests for scripts/check-structure.py's review-flow agent tools guard."""
+"""Tests for scripts/check-structure.py's agent tools guard."""
 import importlib.util
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[3]
 _spec = importlib.util.spec_from_file_location("check_structure", ROOT / "scripts/check-structure.py")
@@ -81,8 +82,26 @@ class AgentToolsGuardTests(unittest.TestCase):
         problems = self.problems(self.agent("finding-fixer-2", self.FIXER_TOOLS))
         self.assertEqual(len(problems), 2)
 
+    def test_extractor_may_write_but_not_edit(self):
+        problems = self.problems(self.agent("extractor", "tools: Read, Write, Edit\n"))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("granted Edit", problems[0])
+
+    def test_every_plugin_is_covered(self):
+        for plugin, name in (("ui-verifier-web", "ui-verifier"), ("new-plugin", "new-agent")):
+            path = self.dir / plugin / "agents" / f"{name}.md"
+            path.parent.mkdir(parents=True)
+            path.write_text(f"---\nname: {name}\ndescription: d\ntools: Read, Edit\n---\n")
+        out = []
+        with mock.patch.object(cs, "PLUGINS", self.dir):
+            cs.check_agent_tools(out)
+        self.assertEqual(out, ["agent granted Edit: new-plugin/new-agent.md",
+                               "agent granted Edit: ui-verifier-web/ui-verifier.md"])
+
     def test_repository_agents_pass(self):
-        self.assertEqual(self.problems(*sorted((ROOT / "plugins/review-flow/agents").glob("*.md"))), [])
+        out = []
+        cs.check_agent_tools(out)
+        self.assertEqual(out, [])
 
 
 if __name__ == "__main__":
