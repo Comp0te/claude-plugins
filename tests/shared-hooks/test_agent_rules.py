@@ -65,7 +65,11 @@ class GitState(Case):
               "grep '<<EOF' a.sh\ngit stash", 'echo "$(git stash)"', "echo `git stash`",
               "(cd /tmp/x && ls); git stash", "cd /tmp/x && cd - && git stash",
               "git -C /tmp/../p stash", "cd /tmp/x && git --git-dir=/p/.git stash",
-              "cd /tmp/x && GIT_DIR=/p/.git git stash", "cd /tmp/x && git push", "cd /tmp/x && git push -q origin main")
+              "cd /tmp/x && GIT_DIR=/p/.git git stash", "cd /tmp/x && git push", "cd /tmp/x && git push -q origin main",
+              "cd /tmp/x && git push /p main", "cd /tmp/x && git push -o ./a origin main",
+              "git --git-dir=/p/.git --work-tree=/tmp/x stash", "export GIT_DIR=/p/.git; cd /tmp/x; git stash",
+              "cd /tmp/x && git --git-dir /p/.git -C /tmp/x stash", "echo `date`# x; git stash",
+              "echo $(date)#x; git stash")
 
     def test_shell_forms_do_not_hide_a_change(self):
         self.all(EXECUTOR, self.HIDDEN, True)

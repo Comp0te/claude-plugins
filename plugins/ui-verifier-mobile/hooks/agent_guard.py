@@ -65,7 +65,7 @@ def split(command):
             i += 1
             if command[i:i + 1] != "\n":
                 word = (word or "") + command[i:i + 1]
-        elif c == "#" and word is None:
+        elif c == "#" and word is None and (command[i - 1:i] or " ") in " \t\n;&|(":
             while command[i + 1:i + 2] not in ("", "\n"):
                 i += 1
         elif c in "'\"":
@@ -102,16 +102,20 @@ def strip_prefix(words):
 
 
 def git_call(args, cwd):
-    """Resolve git's global options: (directory, subcommand and its arguments)."""
+    """Resolve git's global options: (directory, subcommand and its arguments). The directory is
+    empty when the command names its repository, since it then says nothing about it."""
+    named = False
     while args and args[0].startswith("-"):
         name, eq, value = args[0].partition("=")
         if name in GIT_GLOBAL_VALUE:
             if not eq:
                 value, args = "".join(args[1:2]), args[1:]
-            if name in ("-C", "--git-dir", "--work-tree"):
+            if name == "-C":
                 cwd = os.path.join(cwd, value)
+            elif name in ("--git-dir", "--work-tree"):
+                named = True
         args = args[1:]
-    return cwd, args
+    return "" if named else cwd, args
 
 
 def calls(command, cwd, known=None):
@@ -152,8 +156,9 @@ def calls(command, cwd, known=None):
             at = next(i for i, a in enumerate(args) if re.fullmatch(r"-\w*c", a))
             yield from calls(args[at + 1], cwd, known)
         elif program == "git":
-            repo = next((a.partition("=")[2] for a in assigns if a.startswith("GIT_DIR=")), "")
-            where, args = git_call(args, os.path.join(cwd, repo) if repo else cwd)
+            where, args = git_call(args, cwd)
+            if any(name.startswith(("GIT_DIR", "GIT_WORK_TREE")) for name in known):
+                where = ""
             yield program, args, where
         else:
             yield program, args, cwd
@@ -180,10 +185,16 @@ def changes_git(args):
 
 
 def is_scratch(args, where):
-    """True for a temporary repository, unless the command pushes from it to a real remote."""
-    remote = next((a for a in args[1:] if not a.startswith("-")), "")
-    return bool(TEMP.search(os.path.normpath(where))) \
-        and (args[0] != "push" or remote.startswith((".", "/")))
+    """True for a temporary repository. A push must also go to a temporary path, named first."""
+    def temporary(path):
+        return bool(TEMP.search(os.path.normpath(path)))
+
+    if args[0] == "push":
+        words = [a for a in args[1:] if a not in ("-q", "-u", "-f", "--force", "--quiet")]
+        if not words or not words[0].startswith((".", "/")) \
+                or not temporary(os.path.join(where, words[0])):
+            return False
+    return temporary(where)
 
 
 def no_git_changes(program, args, where, also=()):
