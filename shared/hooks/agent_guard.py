@@ -1,12 +1,17 @@
 """Rules for one subagent: the parts every plugin's `hooks/agent-rules.py` needs.
 Edit shared/hooks/agent_guard.py, never a copy, then run scripts/sync-shared.py.
 Best effort: a command run from inside another program is not seen."""
-import json, os, re, sys
+import json, os, re, shlex, sys
 
 HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
 ASSIGN = re.compile(r"[A-Za-z_]\w*=")
-SUBSTITUTION = re.compile(r"\$\((.*)\)|`([^`]*)`", re.S)
 KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{"}
+# program -> (options that take a value, words that stand before the wrapped command)
+WRAPPERS = {"env": ({"-u", "-C", "-S", "-P"}, 0), "nice": ({"-n"}, 0), "exec": ({"-a"}, 0),
+            "sudo": ({"-u", "-g", "-h", "-p", "-C", "-D", "-R", "-T", "-U"}, 0),
+            "timeout": ({"-s", "-k"}, 1), "gtimeout": ({"-s", "-k"}, 1),
+            "xargs": ({"-I", "-J", "-L", "-n", "-P", "-R", "-S", "-E", "-d", "-s", "-a"}, 0)}
+MAX_TEXT = 1_000_000  # characters one check may parse, with variables expanded
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 TEMP = re.compile(r"^(/private)?/(tmp|var/folders)(/|$)|\$\{?TMPDIR\b|mktemp")
 
@@ -14,7 +19,12 @@ GIT_GLOBAL_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--ex
 GIT_CHANGES = {"commit", "push", "pull", "merge", "rebase", "cherry-pick", "revert", "reset",
                "checkout", "switch", "restore", "stash", "clean", "add", "rm", "mv", "am", "apply",
                "tag", "branch", "worktree", "update-ref", "update-index", "symbolic-ref", "read-tree",
-               "filter-branch", "bisect"}
+               "filter-branch", "bisect", "config", "notes", "submodule"}
+GIT_READS = {"stash": {"list", "show"}, "worktree": {"list", "show"},
+             "notes": {"", "list", "show", "get-ref"}, "submodule": {"", "status", "summary"}}
+CONFIG_READS = {"--get", "--get-all", "--get-regexp", "--get-urlmatch", "-l", "--list"}
+CONFIG_CHANGES = {"--unset", "--unset-all", "--add", "--replace-all", "--rename-section",
+                  "--remove-section", "-e", "--edit"}
 BRANCH_LISTS = {"-a", "--all", "-r", "--remotes", "-l", "--list", "--contains", "--no-contains",
                 "--merged", "--no-merged", "--points-at"}
 BRANCH_CHANGES = {"-d", "-D", "-m", "-M", "-c", "-C", "-f", "-u", "--delete", "--move", "--copy",
@@ -24,13 +34,14 @@ BRANCH_CHANGES = {"-d", "-D", "-m", "-M", "-c", "-C", "-f", "-u", "--delete", "-
 def lift_heredocs(command):
     """Replace each heredoc body with a marker, so quotes in the text cannot end a shell word."""
     bodies, out, lines = [], [], command.split("\n")
+    last = {line: n for n, line in enumerate(lines)}
+    last_dashed = {line.lstrip("\t"): n for n, line in enumerate(lines)}
     i = 0
     while i < len(lines):
         line, pending = lines[i], []
 
         def mark(m):
-            rest = (l.lstrip("\t") if m.group(1) else l for l in lines[i + 1:])
-            if m.group(3) not in rest:
+            if (last_dashed if m.group(1) else last).get(m.group(3), -1) <= i:
                 return m.group(0)  # quoted text or a comment, not a heredoc
             pending.append((bool(m.group(1)), m.group(3), len(bodies) + len(pending)))
             return " __HEREDOC%d__" % pending[-1][2]
@@ -95,10 +106,52 @@ def strip_prefix(words):
     while words:
         if ASSIGN.match(words[0]):
             assigns.append(words[0])
-        elif words[0] not in KEYWORDS | {"env", "command", "nohup", "time", "export"}:
+        elif os.path.basename(words[0]) in WRAPPERS:
+            values, before = WRAPPERS[os.path.basename(words[0])]
+            at = 1
+            while at < len(words) and words[at].startswith("-"):
+                at += 2 if words[at] in values else 1
+            words = words[at + before - 1:]
+        elif words[0] not in KEYWORDS | {"command", "nohup", "time", "export"}:
             break
         words = words[1:]
     return assigns, words
+
+
+def substitutions(word):
+    """The commands inside `$(...)` and backticks that are left in a quoted word."""
+    start, end = word.find("$("), word.rfind(")")
+    if -1 < start < end:
+        yield word[start + 2:end]
+        word = word[:start] + word[end + 1:]
+    yield from word.split("`")[1:-1:2]
+
+
+def wrapped(program, args):
+    """The commands this one runs from its own arguments, as text."""
+    if program in ("sh", "bash", "zsh"):
+        at = next((i for i, a in enumerate(args[:-1]) if re.fullmatch(r"-\w*c", a)), None)
+        if at is not None:
+            yield args[at + 1]
+    elif program == "eval":
+        yield " ".join(args)
+    elif program == "find":
+        for i, a in enumerate(args):
+            if a in ("-exec", "-execdir", "-ok", "-okdir"):
+                end = next((n for n in range(i, len(args)) if args[n] in (";", "+")), len(args))
+                yield shlex.join(args[i + 1:end])
+
+
+class Budget:
+    """Stops a check whose text multiplies: `run` then lets the call through."""
+
+    def __init__(self, left):
+        self.left = left
+
+    def spend(self, size):
+        self.left -= size
+        if self.left < 0:
+            raise ValueError("too much text to check")
 
 
 def git_call(args, cwd):
@@ -118,14 +171,17 @@ def git_call(args, cwd):
     return "" if named else cwd, args
 
 
-def calls(command, cwd, known=None):
+def calls(command, cwd, known=None, budget=None):
     """Yield (program, args, directory) for each simple command, following variables set in the
-    same command and the script given to `sh -c`."""
-    known = dict(known or {})
+    same command and the commands that others run, such as the script given to `sh -c`."""
+    known, budget = dict(known or {}), budget or Budget(MAX_TEXT)
+    budget.spend(len(command) + len(known))
     if "mktemp" in command:
         known[""] = "mktemp"
 
     def expand(word):
+        budget.spend(sum(len(known.get(m.group(1) or m.group(2), ""))
+                         for m in VARIABLE.finditer(word)))
         return VARIABLE.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), word)
 
     start, outer = cwd, []
@@ -135,8 +191,8 @@ def calls(command, cwd, known=None):
         elif words == [")"] and outer:
             cwd = outer.pop()
         for word in words:
-            for m in SUBSTITUTION.finditer(word):
-                yield from calls(m.group(1) or m.group(2) or "", cwd, known)
+            for script in substitutions(word):
+                yield from calls(script, cwd, known, budget)
         assigns, words = strip_prefix(words)
         for a in assigns:
             name, _, value = a.partition("=")
@@ -152,15 +208,15 @@ def calls(command, cwd, known=None):
             cwd = start
         elif program == "cd" and args:
             cwd = args[0] if TEMP.search(args[0]) else os.path.join(cwd, os.path.expanduser(args[0]))
-        elif program in ("sh", "bash", "zsh") and any(re.fullmatch(r"-\w*c", a) for a in args[:-1]):
-            at = next(i for i, a in enumerate(args) if re.fullmatch(r"-\w*c", a))
-            yield from calls(args[at + 1], cwd, known)
+            budget.spend(len(cwd))
         elif program == "git":
             where, args = git_call(args, cwd)
             if any(name.startswith(("GIT_DIR", "GIT_WORK_TREE")) for name in known):
                 where = ""
             yield program, args, where
         else:
+            for script in wrapped(program, args):
+                yield from calls(script, cwd, known, budget)
             yield program, args, cwd
 
 
@@ -170,8 +226,13 @@ def changes_git(args):
     names = [a for a in rest if not a.startswith("-")]
     if sub not in GIT_CHANGES:
         return False
-    if sub in ("stash", "worktree"):
-        return names[:1] not in (["list"], ["show"])
+    if sub in GIT_READS:
+        return "".join(names[:1]) not in GIT_READS[sub]
+    if sub == "config":
+        if flags & CONFIG_READS or names[:1] in (["get"], ["list"]):
+            return False
+        files = sum(a in ("-f", "--file", "--type", "--default") for a in rest)
+        return bool(flags & CONFIG_CHANGES) or len(names) - files > 1
     if sub == "tag":
         return bool(names) and not flags & {"-l", "--list", "--contains", "--points-at", "--merged"}
     if sub == "branch":

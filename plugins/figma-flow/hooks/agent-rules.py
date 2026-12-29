@@ -10,7 +10,7 @@ import agent_guard as guard
 
 IMAGE = re.compile(r"\.(png|jpe?g|webp|gif|svg|avif|heic|pdf|ico)$", re.I)
 TEMP = re.compile(r"^(/private)?/(tmp|var/folders)/")
-AGENT_MEMORY = re.compile(r"/\.claude/agent-memory(-local)?/")
+AGENT_MEMORY = re.compile(r"/\.claude/agent-memory(-local)?/figma-flow-extractor/")
 
 
 def check(agent, tool, tool_input, cwd):

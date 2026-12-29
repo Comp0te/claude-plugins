@@ -2,7 +2,7 @@
 
 Run: python3 -m unittest discover -s plugins/plan-flow/hooks -p 'test_*.py'
 """
-import contextlib, importlib.util, io, json, os, pathlib, tempfile, unittest
+import contextlib, importlib.util, io, json, os, pathlib, tempfile, time, unittest
 from unittest import mock
 
 _spec = importlib.util.spec_from_file_location(
@@ -107,6 +107,7 @@ class OnlyInserts(unittest.TestCase):
         self.assertTrue(tl.only_inserts("it('a')", "it('a')\nit('b')"))
         self.assertTrue(tl.only_inserts("it('b')", "it('a')\nit('b')"))
         self.assertTrue(tl.only_inserts("same", "same"))
+        self.assertTrue(tl.only_inserts("a\nb\nc", "b\na\nb\nc"))
 
     def test_changes(self):
         self.assertFalse(tl.only_inserts("expect(x).toBe(1)", "expect(x).toBe(2)"))
@@ -397,3 +398,30 @@ class Events(unittest.TestCase):
         self.write("src/b.test.ts", "x\n", sid="S2")
         with open(victim) as f:
             self.assertEqual("keep", f.read())
+
+
+class Cost(unittest.TestCase):
+    def quick(self, call):
+        started = time.monotonic()
+        result = call()
+        self.assertLess(time.monotonic() - started, 2)
+        return result
+
+    def test_repetitive_file(self):
+        old = "\n".join("a%d" % (i % 3) for i in range(20_000))
+        self.assertFalse(self.quick(lambda: tl.only_inserts(old, old.replace("a2", "b"))))
+
+    def test_repetitive_command(self):
+        for word in ("gradle ", "mvn ", "make ", "xcodebuild "):
+            self.assertFalse(self.quick(
+                lambda: tl.is_red_test_run(word * 10_000, "Exit code 1", False)), word)
+
+    def test_pipe_and_oversized_file_are_not_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            pipe, big = os.path.join(d, "pipe"), os.path.join(d, "big")
+            os.mkfifo(pipe)
+            with open(big, "w") as f:
+                f.write("a\n" * 3_000_000)
+            for path in (pipe, big):
+                self.assertFalse(self.quick(
+                    lambda: tl.inserts_only("Write", {"content": "a\n" * 3_000_000}, path)), path)

@@ -47,12 +47,21 @@ class GitState(Case):
                "git tag v1", "git worktree add ../x", "git rebase main", "git merge x", "git pull",
                "git -C /p/sub commit -m x", "npm test && git add .", "bash -c 'git commit -m x'",
                "zsh -lc \"git push\"", "HUSKY=0 git commit -m x", "cd sub && git checkout main",
-               "G=git; $G commit -m x")
+               "G=git; $G commit -m x", "timeout 5 git commit -m x", "timeout -k 1 5 git stash",
+               "ls | xargs git add", "ls | xargs -n 1 -I {} git add {}", "sudo -u me git stash",
+               "env -u X git stash", "nice -n 5 git stash", "eval 'git stash'", "eval git stash",
+               "find . -name a -exec git add {} +", "find . -exec git add {} \\; -print",
+               "git config user.name x", "git config --unset a.b", "git config set a.b c",
+               "git notes add -m x", "git submodule update --init")
     READS = ("git status --porcelain", "git diff HEAD", "git log -3", "git show HEAD:a", "git blame a",
              "git stash list", "git branch --show-current", "git branch", "git branch -a --contains x",
              "git tag", "git tag -l 'v*'", "git worktree list", "git apply --check x.patch",
              "git apply --recount x.patch", "git apply -R x.patch",
              "git rev-parse HEAD", "git ls-files", "git check-ignore x", "git add --dry-run .",
+             "git config --get user.name", "git config user.name", "git config -l", "git config list",
+             "git config -f .gitmodules a.b", "git notes show", "git submodule status",
+             "timeout 5 git status", "ls | xargs git log --", "find . -name a -exec git blame {} +",
+             "command -v git", "echo eval git stash",
              "echo 'git commit'", "grep -rn 'git push' .", "gh pr view 5",
              "cat > n.md <<'EOF'\ngit commit -m x\nEOF")
     SCRATCH = ("cd $TMPDIR/x && git init && git add . && git commit -m x",
@@ -115,7 +124,8 @@ class ImagesOnly(unittest.TestCase):
             self.assertFalse(self.refused(path), path)
         for path in ("/p/src/a.tsx", "/p/README.md", "/p/.claude/docs/figma-mapping.md",
                      "/tmp/../p/src/a.ts", "/p/src/mktemp.ts", "src/a.ts",
-                     "/p/.claude/agent-memory/../../src/a.ts"):
+                     "/p/.claude/agent-memory/../../src/a.ts",
+                     "/p/.claude/agent-memory/other-agent/MEMORY.md"):
             self.assertTrue(self.refused(path), path)
             self.assertFalse(self.refused(path, EXECUTOR), path)
 
@@ -162,6 +172,36 @@ class SandboxLift(Case):
         self.all(WEB, self.CHAINED, False, dangerouslyDisableSandbox=True)
 
 
+class Limits(unittest.TestCase):
+    """A hook runs on every call, so no command text may cost it much time or memory."""
+    COSTLY = {
+        "doubling": "a0=xxxxxxxx;" + ";".join("a%d=$a%d$a%d" % (i + 1, i, i) for i in range(40)),
+        "tenfold": "a0=xxxxxxxx;" + ";".join("a%d=%s" % (i + 1, "$a%d" % i * 10) for i in range(12)),
+        "recursion": "x='sh -c \"$x\"; sh -c \"$x\"'; sh -c \"$x\"",
+        "substitutions": 'echo "' + "$(" * 100_000 + '"',
+        "heredocs": "\n".join("cat <<E%d" % i for i in range(20_000)),
+        "heredocs on a line": "<<A " * 50_000 + "\nA",
+        "directories": "cd a;" * 100_000,
+    }
+
+    def test_costly_text(self):
+        code = ("import json, resource, sys; sys.path.insert(0, sys.argv[1]); import agent_guard as g\n"
+                "try: g.first_reason(sys.stdin.read(), '/p', g.no_git_changes)\n"
+                "except Exception: pass\n"
+                "print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)")
+        for name, command in self.COSTLY.items():
+            with self.subTest(name):
+                r = subprocess.run([sys.executable, "-c", code, str(PLUGINS / "plan-flow/hooks")],
+                                   input=command, text=True, capture_output=True, timeout=4)
+                self.assertEqual(r.returncode, 0, r.stderr[-300:])
+                peak = int(r.stdout) / (1 if sys.platform == "darwin" else 1 / 1024)
+                self.assertLess(peak, 150 * 2 ** 20)
+
+    def test_a_long_command_is_still_checked(self):
+        command = "cat > a.ts <<'EOF'\n" + "const a = 1;\n" * 20_000 + "EOF\ngit stash"
+        self.assertTrue(refused(EXECUTOR, "Bash", {"command": command}))
+
+
 class Registered(unittest.TestCase):
     """Runs the command from each hooks.json, as Claude Code does."""
 
@@ -190,6 +230,13 @@ class Registered(unittest.TestCase):
                              "deny", agent)
             self.assertEqual(self.run_hook(plugin, tool, json.dumps(event)), "", agent)
             self.assertEqual(self.run_hook(plugin, tool, "not json"), "", agent)
+
+    def test_python_environment_is_ignored(self):
+        """`-E`: a PYTHONPATH pointing at the open project must not supply the hook's modules."""
+        for config in PLUGINS.glob("*/hooks/hooks.json"):
+            for entries in json.loads(config.read_text())["hooks"].values():
+                for command in (h["command"] for e in entries for h in e["hooks"]):
+                    self.assertTrue(command.startswith("python3 -E "), command)
 
     def test_agents_exist(self):
         for agent in AGENTS:
