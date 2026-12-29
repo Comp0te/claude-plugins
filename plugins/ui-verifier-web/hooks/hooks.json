@@ -1,5 +1,5 @@
 {
-  "description": "Refuses tool installs and `agent-browser close --all` by ui-verifier-web. Other agents and the main conversation are not affected.",
+  "description": "Refuses tool installs, `agent-browser close --all` and lifting the sandbox for a chained `agent-browser` command by ui-verifier-web. Other agents and the main conversation are not affected.",
   "hooks": {
     "PreToolUse": [
       {

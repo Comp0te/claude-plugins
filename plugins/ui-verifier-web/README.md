@@ -62,5 +62,13 @@ Dispatch this agent as `ui-verifier-web:ui-verifier-web` with a checklist. An ag
 from a plugin is addressed with its plugin prefix, not its bare name. There is nothing else to
 wire up.
 
-The plugin's hook needs `python3`. It refuses two things, and only for this agent: installing or
-upgrading a tool, and `agent-browser close --all`, which would end other agents' browsers.
+If you use the Bash sandbox, exclude the driver from it: Chrome cannot start inside. Add both forms
+to `sandbox.excludedCommands`, with the path `command -v agent-browser` prints:
+
+```json
+{ "sandbox": { "excludedCommands": ["agent-browser *", "/opt/homebrew/bin/agent-browser *"] } }
+```
+
+The plugin's hook needs `python3`. It refuses three things, and only for this agent: installing or
+upgrading a tool, `agent-browser close --all`, which would end other agents' browsers, and lifting
+the sandbox for a script that contains `agent-browser`.
