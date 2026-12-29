@@ -1,0 +1,202 @@
+"""Tests for each plugin's hooks/agent-rules.py and the module they share."""
+import importlib.util
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import unittest
+
+PLUGINS = pathlib.Path(__file__).resolve().parents[2] / "plugins"
+RULED = ("figma-flow", "plan-flow", "review-flow", "ui-verifier-mobile", "ui-verifier-web")
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(PLUGINS / "plan-flow/hooks"))
+
+
+def load(plugin):
+    spec = importlib.util.spec_from_file_location(
+        plugin.replace("-", "_") + "_rules", PLUGINS / plugin / "hooks/agent-rules.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CHECKS = {plugin: load(plugin).check for plugin in RULED}
+EXECUTOR, FIXER = "plan-flow:plan-executor", "review-flow:finding-fixer"
+ANCHOR, FIGMA = "review-flow:anchor-resolver", "figma-flow:extractor"
+MOBILE, WEB = "ui-verifier-mobile:ui-verifier-mobile", "ui-verifier-web:ui-verifier-web"
+AGENTS = (EXECUTOR, FIXER, ANCHOR, FIGMA, MOBILE, WEB)
+
+
+def refused(agent, tool, tool_input):
+    """True when any plugin refuses the call: with all of them installed, every hook sees it."""
+    return any(check(agent, tool, tool_input, "/p") for check in CHECKS.values())
+
+
+class Case(unittest.TestCase):
+    def all(self, agent, commands, expected, **tool_input):
+        for c in commands:
+            self.assertEqual(refused(agent, "Bash", {"command": c, **tool_input}), expected, c)
+
+
+class GitState(Case):
+    CHANGES = ("git commit -m x", "git push", "git checkout -- a.ts", "git switch main", "git add a",
+               "git stash", "git stash pop", "git reset --hard", "git restore a.ts", "git clean -fd",
+               "git rm a", "git mv a b", "git apply --index x.patch", "git branch new", "git branch -D x",
+               "git tag v1", "git worktree add ../x", "git rebase main", "git merge x", "git pull",
+               "git -C /p/sub commit -m x", "npm test && git add .", "bash -c 'git commit -m x'",
+               "zsh -lc \"git push\"", "HUSKY=0 git commit -m x", "cd sub && git checkout main",
+               "G=git; $G commit -m x")
+    READS = ("git status --porcelain", "git diff HEAD", "git log -3", "git show HEAD:a", "git blame a",
+             "git stash list", "git branch --show-current", "git branch", "git branch -a --contains x",
+             "git tag", "git tag -l 'v*'", "git worktree list", "git apply --check x.patch",
+             "git apply --recount x.patch", "git apply -R x.patch",
+             "git rev-parse HEAD", "git ls-files", "git check-ignore x", "git add --dry-run .",
+             "echo 'git commit'", "grep -rn 'git push' .", "gh pr view 5",
+             "cat > n.md <<'EOF'\ngit commit -m x\nEOF")
+    SCRATCH = ("cd $TMPDIR/x && git init && git add . && git commit -m x",
+               "git -C /private/tmp/claude-501/r commit -m x",
+               "d=$(mktemp -d); cd $d && git commit -m x", 'd="$(mktemp -d)"; git -C "$d" add .',
+               "R=/tmp/r; cd \"$R\"; git commit -m x")
+
+    HIDDEN = ("if ! git diff --quiet; then git stash; fi", "for f in a b; do git checkout -- $f; done",
+              "{ git stash; }", "cat <<< word\ngit stash", "# don't lose this\ngit stash",
+              "grep '<<EOF' a.sh\ngit stash", 'echo "$(git stash)"', "echo `git stash`",
+              "(cd /tmp/x && ls); git stash", "cd /tmp/x && cd - && git stash",
+              "git -C /tmp/../p stash", "cd /tmp/x && git --git-dir=/p/.git stash",
+              "cd /tmp/x && GIT_DIR=/p/.git git stash", "cd /tmp/x && git push", "cd /tmp/x && git push -q origin main",
+              "cd /tmp/x && git push /p main", "cd /tmp/x && git push -o ./a origin main",
+              "git --git-dir=/p/.git --work-tree=/tmp/x stash", "export GIT_DIR=/p/.git; cd /tmp/x; git stash",
+              "cd /tmp/x && git --git-dir /p/.git -C /tmp/x stash", "echo `date`# x; git stash",
+              "echo $(date)#x; git stash")
+
+    def test_shell_forms_do_not_hide_a_change(self):
+        self.all(EXECUTOR, self.HIDDEN, True)
+        self.all(EXECUTOR, ("if git diff --quiet; then git status; fi  # don't git stash",
+                            "(cd /tmp/x && git init && git add .)",
+                            "cd /tmp/x && git push -q ../bare.git main",
+                            "git log --format='%h #%s' # git push"), False)
+
+    def test_agents(self):
+        for agent in (EXECUTOR, FIXER):
+            self.all(agent, self.CHANGES, True)
+            self.all(agent, self.READS + self.SCRATCH, False)
+
+    def test_everyone_else_is_untouched(self):
+        for agent in ("general-purpose", "review-flow:deletion-check", "plan-executor", MOBILE):
+            self.all(agent, self.CHANGES[:-1], False)
+
+
+class GitHubReads(Case):
+    def test_blocked(self):
+        self.all(ANCHOR, ("gh pr comment 5 -b x", "gh pr review 5 --approve", "gh pr merge 5",
+                          "gh pr edit 5 -b x", "gh api -X POST repos/o/r/x", "gh api -XPATCH repos/o/r/x",
+                          "gh api --method=DELETE repos/o/r/x", "gh api repos/o/r/x -f body=x",
+                          "gh api repos/o/r/x --input f.json", "gh api graphql", "gh issue create -t x",
+                          "gh pr checkout 5", "git fetch origin", "git checkout x",
+                          "gh -R o/r pr comment 5 -b x", "gh api -iXPOST repos/o/r/x",
+                          "gh api -if body=x repos/o/r/x"), True)
+
+    def test_allowed(self):
+        self.all(ANCHOR, ("gh pr diff 5 | awk -f x.awk > /tmp/h.txt", "gh pr view 5 --json headRefOid",
+                          "gh api repos/o/r/pulls/5/files --paginate", "gh pr diff 5 --name-only",
+                          "gh api -X GET search/issues -f q=x", "gh pr view 5 -R o/r", "gh --version",
+                          "git log -1"), False)
+
+
+class ImagesOnly(unittest.TestCase):
+    def refused(self, path, agent=FIGMA):
+        return refused(agent, "Write", {"file_path": path})
+
+    def test_write(self):
+        for path in ("/p/src/assets/a.svg", "/p/a.PNG", "/private/tmp/x/spec.md",
+                     "/p/.claude/agent-memory/figma-flow-extractor/MEMORY.md"):
+            self.assertFalse(self.refused(path), path)
+        for path in ("/p/src/a.tsx", "/p/README.md", "/p/.claude/docs/figma-mapping.md",
+                     "/tmp/../p/src/a.ts", "/p/src/mktemp.ts", "src/a.ts",
+                     "/p/.claude/agent-memory/../../src/a.ts"):
+            self.assertTrue(self.refused(path), path)
+            self.assertFalse(self.refused(path, EXECUTOR), path)
+
+
+class Driver(Case):
+    INSTALLS = ("npm install -g agent-device@latest", "npm i --global agent-browser", "npm -g install x",
+                "pnpm add -g agent-device", "yarn global add agent-device", "brew upgrade agent-browser",
+                "brew install agent-browser", "npx skills add callstack/agent-device -g -y",
+                "npx -y skills add x", "zsh -lc 'npm install -g agent-device'")
+
+    def test_install(self):
+        self.all(MOBILE, self.INSTALLS, True)
+        self.all(WEB, self.INSTALLS + ("agent-browser install", "/opt/homebrew/bin/agent-browser upgrade",
+                                       "AB=/opt/homebrew/bin/agent-browser; $AB install"), True)
+
+    def test_normal_use(self):
+        self.all(MOBILE, ("agent-device install com.x app.apk", "npm run ios", "npm ls -g",
+                          "agent-device --version", "agent-device close --session x",
+                          "brew list", "npm view agent-device version"), False)
+        self.all(WEB, ("agent-browser --session install open x", "agent-browser click install",
+                       "npm install", "agent-browser skills get core"), False)
+
+    def test_close_all(self):
+        self.all(WEB, ("agent-browser close --all", "agent-browser --session x close --all",
+                       "B=agent-browser; $B close --all"), True)
+        self.all(WEB, ("agent-browser --session x close", "agent-browser snapshot --all"), False)
+
+
+class SandboxLift(Case):
+    CHAINED = ("S=x; agent-device open app --session $S", "agent-device snapshot | head -5",
+               "agent-device close && agent-device open app", "A=/opt/bin/agent-device; $A open app",
+               "cd /p\nagent-device snapshot", "PATH=/opt/bin:$PATH agent-device open app",
+               "zsh -lc 'agent-device open app'", 'agent-device open "$(cat app)"')
+    OTHERS = ("agent-device open app --relaunch", "agent-device open app 2>&1",
+              "agent-device snapshot &> /p/out.txt", "/opt/bin/agent-device open 'a; b'",
+              "kill 123; sleep 1", "ps aux | grep agent-device", "cat ~/.agent-device/daemon.json",
+              "zsh -lic 'command -v agent-device'")
+
+    def test_only_a_lifted_chain_is_refused(self):
+        self.all(MOBILE, self.CHAINED, True, dangerouslyDisableSandbox=True)
+        self.all(MOBILE, self.CHAINED, False)
+        self.all(MOBILE, self.CHAINED, False, dangerouslyDisableSandbox=False)
+        self.all(MOBILE, self.OTHERS, False, dangerouslyDisableSandbox=True)
+        self.all(WEB, self.CHAINED, False, dangerouslyDisableSandbox=True)
+
+
+class Registered(unittest.TestCase):
+    """Runs the command from each hooks.json, as Claude Code does."""
+
+    def run_hook(self, plugin, tool, stdin):
+        root = PLUGINS / plugin
+        entries = json.loads((root / "hooks/hooks.json").read_text())["hooks"]["PreToolUse"]
+        commands = [h["command"] for e in entries if tool in e["matcher"].split("|")
+                    for h in e["hooks"] if "agent-rules" in h["command"]]
+        self.assertEqual(len(commands), 1, plugin)
+        r = subprocess.run(["bash", "-c", commands[0]], input=stdin, text=True, capture_output=True,
+                           env={**os.environ, "CLAUDE_PLUGIN_ROOT": str(root)})
+        self.assertEqual((r.returncode, r.stderr), (0, ""), plugin)
+        return r.stdout and json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"]
+
+    def test_each_plugin(self):
+        for agent, tool, tool_input in (
+                (EXECUTOR, "Bash", {"command": "git stash"}),
+                (FIXER, "Bash", {"command": "git stash"}),
+                (ANCHOR, "Bash", {"command": "gh pr comment 5 -b x"}),
+                (FIGMA, "Write", {"file_path": "/p/a.ts"}),
+                (MOBILE, "Bash", {"command": "npm i -g agent-device"}),
+                (WEB, "Bash", {"command": "agent-browser close --all"})):
+            plugin = agent.split(":")[0]
+            event = {"tool_name": tool, "tool_input": tool_input, "cwd": "/p"}
+            self.assertEqual(self.run_hook(plugin, tool, json.dumps({**event, "agent_type": agent})),
+                             "deny", agent)
+            self.assertEqual(self.run_hook(plugin, tool, json.dumps(event)), "", agent)
+            self.assertEqual(self.run_hook(plugin, tool, "not json"), "", agent)
+
+    def test_agents_exist(self):
+        for agent in AGENTS:
+            plugin, name = agent.split(":")
+            self.assertTrue(any(f"\nname: {name}\n" in p.read_text()
+                                for p in (PLUGINS / plugin / "agents").glob("*.md")), agent)
+
+
+if __name__ == "__main__":
+    unittest.main()

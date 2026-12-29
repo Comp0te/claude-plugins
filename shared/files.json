@@ -1,0 +1,9 @@
+{
+  "shared/hooks/agent_guard.py": [
+    "plugins/figma-flow/hooks/agent_guard.py",
+    "plugins/plan-flow/hooks/agent_guard.py",
+    "plugins/review-flow/hooks/agent_guard.py",
+    "plugins/ui-verifier-mobile/hooks/agent_guard.py",
+    "plugins/ui-verifier-web/hooks/agent_guard.py"
+  ]
+}
