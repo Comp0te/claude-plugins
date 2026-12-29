@@ -26,14 +26,18 @@ def lifts_sandbox_for_chain(tool_input, cwd):
     if not tool_input.get("dangerouslyDisableSandbox"):
         return None
     programs = [program for program, _, _ in guard.calls(command, cwd)]
-    if "agent-browser" not in programs:
+    # A program still holding `$` was looked up at run time; one set in backticks leaves no trace.
+    unknown = "`" in command or any("$" in program for program in programs)
+    if "agent-browser" not in programs and not (unknown and "agent-browser" in command):
         return None
-    commands = guard.split(guard.lift_heredocs(command)[0])
-    if len(commands) > 1 or len(programs) > 1 or os.path.basename(commands[0][0]) != "agent-browser":
+    commands = guard.split(command)
+    if len(commands) > 1 or len(programs) > 1 or "<<" in command or "$'" in command \
+            or os.path.basename(commands[0][0]) != "agent-browser":
         return ("do not lift the sandbox for a script that contains `agent-browser`. Run "
-                "`agent-browser` as a plain command of its own: no `;`, `&&`, `|`, variable, function "
-                "or `$(...)`. For several steps use `agent-browser --session <name> batch \"<step>\" "
-                "\"<step>\"`, and run everything else in separate, sandboxed calls.")
+                "`agent-browser` as a plain command of its own: no `;`, `&&`, `|`, variable, "
+                "function, heredoc or `$(...)`. For several steps use `agent-browser --session "
+                "<name> batch \"<step>\" \"<step>\"`, and run everything else in separate, "
+                "sandboxed calls.")
 
 
 def check(agent, tool, tool_input, cwd):
