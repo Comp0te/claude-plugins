@@ -171,6 +171,27 @@ class SandboxLift(Case):
         self.all(MOBILE, self.OTHERS, False, dangerouslyDisableSandbox=True)
         self.all(WEB, self.CHAINED, False, dangerouslyDisableSandbox=True)
 
+    WEB_CHAINED = tuple(c.replace("agent-device", "agent-browser") for c in CHAINED) + (
+        'ab(){ agent-browser --session v "$@"; }; ab open x', "export X=1; agent-browser open x",
+        "sed -i '' s/a/b/ f\nagent-browser open x", "agent-browser batch 'open x' && node t.js",
+        "for i in 1 2; do agent-browser snapshot; done",
+        "AB=$(command -v agent-browser); $AB open x; node t.js",
+        "AB=$(zsh -lc 'command -v agent-browser'); $AB open x",
+        'AB="$(command -v agent-browser)"; "$AB" open x', "AB=`command -v agent-browser`; $AB open x",
+        "$(command -v agent-browser) open x && node t.js",
+        "agent-browser batch <<EOF\n$(node t.js)\nEOF", "agent-browser open '<<A'\nnode t.js\nA",
+        "agent-browser eval $'a\\'; node t.js; echo \\''")
+    WEB_PLAIN = ("agent-browser --session v open 'http://x/?a=1&b=2'", "/opt/bin/agent-browser snapshot -i",
+                 "agent-browser --session v batch --bail 'open x' 'click @e1' 'screenshot /t/a.png'",
+                 "agent-browser eval 'price = \"$5\"'", "ps aux | grep agent-browser",
+                 "zsh -lc 'command -v agent-browser'", "npm run build && npm test")
+
+    def test_web_driver(self):
+        self.all(WEB, self.WEB_CHAINED, True, dangerouslyDisableSandbox=True)
+        self.all(WEB, self.WEB_CHAINED, False)
+        self.all(WEB, self.WEB_PLAIN, False, dangerouslyDisableSandbox=True)
+        self.all(MOBILE, self.WEB_CHAINED, False, dangerouslyDisableSandbox=True)
+
 
 class Limits(unittest.TestCase):
     """A hook runs on every call, so no command text may cost it much time or memory."""
