@@ -60,6 +60,20 @@ class GitState(Case):
                "d=$(mktemp -d); cd $d && git commit -m x", 'd="$(mktemp -d)"; git -C "$d" add .',
                "R=/tmp/r; cd \"$R\"; git commit -m x")
 
+    HIDDEN = ("if ! git diff --quiet; then git stash; fi", "for f in a b; do git checkout -- $f; done",
+              "{ git stash; }", "cat <<< word\ngit stash", "# don't lose this\ngit stash",
+              "grep '<<EOF' a.sh\ngit stash", 'echo "$(git stash)"', "echo `git stash`",
+              "(cd /tmp/x && ls); git stash", "cd /tmp/x && cd - && git stash",
+              "git -C /tmp/../p stash", "cd /tmp/x && git --git-dir=/p/.git stash",
+              "cd /tmp/x && GIT_DIR=/p/.git git stash", "cd /tmp/x && git push", "cd /tmp/x && git push -q origin main")
+
+    def test_shell_forms_do_not_hide_a_change(self):
+        self.all(EXECUTOR, self.HIDDEN, True)
+        self.all(EXECUTOR, ("if git diff --quiet; then git status; fi  # don't git stash",
+                            "(cd /tmp/x && git init && git add .)",
+                            "cd /tmp/x && git push -q ../bare.git main",
+                            "git log --format='%h #%s' # git push"), False)
+
     def test_agents(self):
         for agent in (EXECUTOR, FIXER):
             self.all(agent, self.CHANGES, True)
@@ -77,7 +91,8 @@ class GitHubReads(Case):
                           "gh api --method=DELETE repos/o/r/x", "gh api repos/o/r/x -f body=x",
                           "gh api repos/o/r/x --input f.json", "gh api graphql", "gh issue create -t x",
                           "gh pr checkout 5", "git fetch origin", "git checkout x",
-                          "gh -R o/r pr comment 5 -b x"), True)
+                          "gh -R o/r pr comment 5 -b x", "gh api -iXPOST repos/o/r/x",
+                          "gh api -if body=x repos/o/r/x"), True)
 
     def test_allowed(self):
         self.all(ANCHOR, ("gh pr diff 5 | awk -f x.awk > /tmp/h.txt", "gh pr view 5 --json headRefOid",
@@ -94,7 +109,9 @@ class ImagesOnly(unittest.TestCase):
         for path in ("/p/src/assets/a.svg", "/p/a.PNG", "/private/tmp/x/spec.md",
                      "/p/.claude/agent-memory/figma-flow-extractor/MEMORY.md"):
             self.assertFalse(self.refused(path), path)
-        for path in ("/p/src/a.tsx", "/p/README.md", "/p/.claude/docs/figma-mapping.md"):
+        for path in ("/p/src/a.tsx", "/p/README.md", "/p/.claude/docs/figma-mapping.md",
+                     "/tmp/../p/src/a.ts", "/p/src/mktemp.ts", "src/a.ts",
+                     "/p/.claude/agent-memory/../../src/a.ts"):
             self.assertTrue(self.refused(path), path)
             self.assertFalse(self.refused(path, EXECUTOR), path)
 
@@ -127,7 +144,7 @@ class SandboxLift(Case):
     CHAINED = ("S=x; agent-device open app --session $S", "agent-device snapshot | head -5",
                "agent-device close && agent-device open app", "A=/opt/bin/agent-device; $A open app",
                "cd /p\nagent-device snapshot", "PATH=/opt/bin:$PATH agent-device open app",
-               "zsh -lc 'agent-device open app'")
+               "zsh -lc 'agent-device open app'", 'agent-device open "$(cat app)"')
     OTHERS = ("agent-device open app --relaunch", "agent-device open app 2>&1",
               "agent-device snapshot &> /p/out.txt", "/opt/bin/agent-device open 'a; b'",
               "kill 123; sleep 1", "ps aux | grep agent-device", "cat ~/.agent-device/daemon.json",

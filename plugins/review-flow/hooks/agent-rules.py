@@ -22,10 +22,10 @@ def github_reads_only(program, args, where):
         return None if {"view", "diff", "list", "status", "checks"} & set(args[1:2]) else reason
     method, sends = None, False
     for i, a in enumerate(args):
-        m = re.match(r"(?:-X|--method=?)(.*)", a)
+        m = re.match(r"(?:-i?X|--method=?)(.*)", a)
         if m:
             method = (m.group(1).lstrip("=") or "".join(args[i + 1:i + 2])).upper()
-        sends |= bool(re.match(r"-[fF]|--(raw-)?field\b|--input\b", a))
+        sends |= bool(re.match(r"-i?[fF]|--(raw-)?field\b|--input\b", a))
     if "graphql" in args or (method or "GET") != "GET" or (sends and not method):
         return reason
 

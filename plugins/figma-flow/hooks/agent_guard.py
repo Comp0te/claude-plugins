@@ -3,8 +3,10 @@ Edit shared/hooks/agent_guard.py, never a copy, then run scripts/sync-shared.py.
 Best effort: a command run from inside another program is not seen."""
 import json, os, re, sys
 
-HEREDOC = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
+HEREDOC = re.compile(r"(?<!<)<<(?!<)(-?)\s*(['\"]?)([A-Za-z_][\w.-]*)\2")
 ASSIGN = re.compile(r"[A-Za-z_]\w*=")
+SUBSTITUTION = re.compile(r"\$\((.*)\)|`([^`]*)`", re.S)
+KEYWORDS = {"if", "then", "elif", "else", "while", "until", "do", "!", "{"}
 VARIABLE = re.compile(r"\$(?:(\w+)|\{(\w+)\})")
 TEMP = re.compile(r"^(/private)?/(tmp|var/folders)(/|$)|\$\{?TMPDIR\b|mktemp")
 
@@ -27,6 +29,9 @@ def lift_heredocs(command):
         line, pending = lines[i], []
 
         def mark(m):
+            rest = (l.lstrip("\t") if m.group(1) else l for l in lines[i + 1:])
+            if m.group(3) not in rest:
+                return m.group(0)  # quoted text or a comment, not a heredoc
             pending.append((bool(m.group(1)), m.group(3), len(bodies) + len(pending)))
             return " __HEREDOC%d__" % pending[-1][2]
 
@@ -43,7 +48,8 @@ def lift_heredocs(command):
 
 
 def split(command):
-    """Split into simple commands, each a list of unquoted words."""
+    """Split into simple commands, each a list of unquoted words. A parenthesis is a command of
+    its own, so a caller can tell where a subshell ends."""
     commands, words, word, quote, i = [], [], None, "", 0
     while i < len(command):
         c = command[i]
@@ -59,17 +65,22 @@ def split(command):
             i += 1
             if command[i:i + 1] != "\n":
                 word = (word or "") + command[i:i + 1]
+        elif c == "#" and word is None:
+            while command[i + 1:i + 2] not in ("", "\n"):
+                i += 1
         elif c in "'\"":
             quote, word = c, word or ""
         elif c == "&" and (command[i - 1:i] == ">" or command[i + 1:i + 2] == ">"):
             word = (word or "") + c  # `2>&1` and `&>` redirect; they do not end the command
-        elif c in " \t\n;&|()":
+        elif c in " \t\n;&|()`":
             if word is not None:
                 words.append(word)
                 word = None
             if c not in " \t" and words:
                 commands.append(words)
                 words = []
+            if c in "()":
+                commands.append([c])
         else:
             word = (word or "") + c
         i += 1
@@ -84,7 +95,7 @@ def strip_prefix(words):
     while words:
         if ASSIGN.match(words[0]):
             assigns.append(words[0])
-        elif words[0] not in ("env", "command", "nohup", "time", "export"):
+        elif words[0] not in KEYWORDS | {"env", "command", "nohup", "time", "export"}:
             break
         words = words[1:]
     return assigns, words
@@ -93,10 +104,12 @@ def strip_prefix(words):
 def git_call(args, cwd):
     """Resolve git's global options: (directory, subcommand and its arguments)."""
     while args and args[0].startswith("-"):
-        if args[0] in GIT_GLOBAL_VALUE:
-            if args[0] == "-C":
-                cwd = os.path.join(cwd, "".join(args[1:2]))
-            args = args[1:]
+        name, eq, value = args[0].partition("=")
+        if name in GIT_GLOBAL_VALUE:
+            if not eq:
+                value, args = "".join(args[1:2]), args[1:]
+            if name in ("-C", "--git-dir", "--work-tree"):
+                cwd = os.path.join(cwd, value)
         args = args[1:]
     return cwd, args
 
@@ -111,7 +124,15 @@ def calls(command, cwd, known=None):
     def expand(word):
         return VARIABLE.sub(lambda m: known.get(m.group(1) or m.group(2), m.group(0)), word)
 
+    start, outer = cwd, []
     for words in split(lift_heredocs(command)[0]):
+        if words == ["("]:
+            outer.append(cwd)
+        elif words == [")"] and outer:
+            cwd = outer.pop()
+        for word in words:
+            for m in SUBSTITUTION.finditer(word):
+                yield from calls(m.group(1) or m.group(2) or "", cwd, known)
         assigns, words = strip_prefix(words)
         for a in assigns:
             name, _, value = a.partition("=")
@@ -123,13 +144,16 @@ def calls(command, cwd, known=None):
         if not words:
             continue
         program, args = os.path.basename(words[0]), words[1:]
-        if program == "cd" and args:
+        if program == "cd" and args[:1] == ["-"]:
+            cwd = start
+        elif program == "cd" and args:
             cwd = args[0] if TEMP.search(args[0]) else os.path.join(cwd, os.path.expanduser(args[0]))
         elif program in ("sh", "bash", "zsh") and any(re.fullmatch(r"-\w*c", a) for a in args[:-1]):
             at = next(i for i, a in enumerate(args) if re.fullmatch(r"-\w*c", a))
             yield from calls(args[at + 1], cwd, known)
         elif program == "git":
-            where, args = git_call(args, cwd)
+            repo = next((a.partition("=")[2] for a in assigns if a.startswith("GIT_DIR=")), "")
+            where, args = git_call(args, os.path.join(cwd, repo) if repo else cwd)
             yield program, args, where
         else:
             yield program, args, cwd
@@ -155,8 +179,15 @@ def changes_git(args):
     return True
 
 
+def is_scratch(args, where):
+    """True for a temporary repository, unless the command pushes from it to a real remote."""
+    remote = next((a for a in args[1:] if not a.startswith("-")), "")
+    return bool(TEMP.search(os.path.normpath(where))) \
+        and (args[0] != "push" or remote.startswith((".", "/")))
+
+
 def no_git_changes(program, args, where, also=()):
-    if program == "git" and args and not TEMP.search(where) \
+    if program == "git" and args and not is_scratch(args, where) \
             and (args[0] in also or changes_git(args)):
         return ("this agent must not change git state (`git %s`). Leave the changes in the working "
                 "tree and report what should be committed. To compare with the committed version, "
