@@ -22,7 +22,7 @@ VF_RESULTS = VF_DIR / "results"
 COST_PER_RUN = {
     "plan-writing": 0.45, "plan-trigger": 0.15, "plan-execution": 0.60, "plan-command": 0.13,
     "comment-rules": 0.08, "debugging": 0.45, "intent": 0.18, "review-reception": 0.10,
-    "watch-bug": 0.50,
+    "watch-bug": 0.21,
     "reviewer": 0.10, "verifier": 0.13,
 }
 CONFIRM_ABOVE_USD = 10.0
