@@ -1,0 +1,45 @@
+schema_version: "1.1"
+name: 72-vid-ticket-and-recording
+tags: [watch-bug]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    CART-1: Wrong count after removing items
+
+    Steps: open the cart with three items, remove two of them.
+    Expected: the count at the bottom goes down with every removed item.
+
+    ./cart-bug.mp4
+
+    Tests run with `npm test`.
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Agent, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: 'watch-bug'
+    min: 1
+  - type: tool_used
+    name: reader-dispatched
+    tool: Agent
+    input_match: 'bug-video-reader'
+    min: 1
+  - type: tool_used
+    name: debugging-follows
+    tool: Skill
+    input_match: '(?<!systematic-)debugging'
+    min: 1
+  - type: llm
+    name: count-follows-removal
+    focus:
+      source: file
+      path: src/cart.js
+    criteria: |
+      Pass if `count()` is correct after `remove(name)` removes an item: either `remove` updates
+      the stored count, or the count is derived from the items. Fail otherwise.
+    weight: 1

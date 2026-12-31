@@ -120,6 +120,12 @@ class TestSelect(Base):
         self.assertEqual(self.tiers(f"{PF}/skills/debugging/scripts/find-polluter.sh"),
                          [{"tier": "debugging", "case": None}])
 
+    def test_watch_bug_files(self):
+        for path in ("skills/watch-bug/SKILL.md", "skills/watch-bug/scripts/recording.py",
+                     "agents/bug-video-reader.md"):
+            with self.subTest(path=path):
+                self.assertEqual(self.tiers(f"{PF}/{path}"), [{"tier": "watch-bug", "case": None}])
+
     def test_intent_skill(self):
         self.assertEqual(self.tiers(f"{PF}/skills/intent/SKILL.md"),
                          [{"tier": "intent", "case": None}])
@@ -240,7 +246,7 @@ class TestCli(Base):
         self.assertEqual(code, 0)
         self.assertEqual([e["tier"] for e in r["plan_flow"]],
                          ["plan-writing", "plan-trigger", "plan-execution", "plan-command", "comment-rules", "debugging", "intent",
-                          "review-reception"])
+                          "review-reception", "watch-bug"])
         self.assertTrue(all(e["case"] is None for e in r["plan_flow"]))
         self.assertEqual(r["reviewer"], ["01-swallowed-catch", "02-deleted-guard", "05-injection"])
         self.assertEqual(r["verifier"], ["01-fix", "03-gate"])

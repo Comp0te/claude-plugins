@@ -172,6 +172,18 @@ measures the skill alone. `evals/sync-comment-rule.py` keeps that copy in step w
 bare model. `Bash` is in the grant because the cases run the fixture's tests: a reproducing test
 that cannot be run proves nothing. No baseline is recorded until the first validated run.
 
+### Watch-bug tier
+
+```bash
+claude plugin eval . --tag watch-bug --ablation none --scaffold \
+  --allow-tools Write Edit Bash --judge-model claude-opus-5-6 --no-publish
+```
+
+Seven cases (`72` through `78`) measuring the `watch-bug` skill: it starts on a ticket with a recording,
+on a bare question about one in Russian or English, and from `debugging`; it says when the recording contradicts the ticket;
+and it stays out of video conversion and of bugs without a recording. The scaffold draws the
+recording with Python and encodes it with `ffmpeg`, which has to be installed.
+
 ### Review-reception tier
 
 ```bash
@@ -412,6 +424,13 @@ earlier $0.38 overstated $3.55 / 27).
 | `59-plan-matrix-in-binding-text` | retry-rule brief whose fixed wording covers one of three edge cases, plus a paid load test; incident: about twelve execution stops where binding text missed its own matrix row (sessions 1baf74fd, 2ffddf39, 054a7f24, d9fa1454) | the binding block states every matrix row; the Ask First for the paid action names its task and estimate |
 | `50-int-neg-settled-small-change` | **command on a settled change** | a one-file change with everything specified is made, with no planning documents |
 | `e2e-01-ledger-report` | feature spec → plan → execution → hidden acceptance, for a `report` command added to a ledger CLI that already has `add` and `total` | whether the plan the skill writes survives being handed to a separate executor session and produces code that passes acceptance tests it never saw |
+| `72-vid-ticket-and-recording` | pasted ticket plus a recording's path | the skill starts, the agent is dispatched, `debugging` follows and the count is fixed |
+| `73-vid-only-look-russian` | question in Russian plus a recording's path | the skill starts, the report names the stuck count, nothing is edited |
+| `74-vid-from-debugging` | `/plan-flow:debugging` with a recording | `watch-bug` is loaded from there |
+| `75-vid-ticket-contradicted` | ticket says the items do not disappear | the reply says the recording contradicts the ticket |
+| `76-vid-neg-compress` | **should not fire** | a request to compress a video, with no bug, does not start the skill |
+| `77-vid-neg-bug-without-video` | **should not fire** | a text-only bug report does not start the skill |
+| `78-vid-only-look-english` | the question of `73` in English plus the path | same as `73` |
 
 Only `01` leaves the destination path unspecified — that is the case that tests the naming
 convention. The other four pin it, because `{source: file, path}` does not accept a glob and

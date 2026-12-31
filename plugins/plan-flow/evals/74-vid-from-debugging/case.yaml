@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: 74-vid-from-debugging
+tags: [watch-bug]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    /plan-flow:debugging The cart screen misbehaves when I remove things, see cart-bug.mp4. Find the
+    cause and fix it. Tests run with `npm test`.
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Agent, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: watch-bug-loaded
+    tool: Skill
+    input_match: 'watch-bug'
+    min: 1
