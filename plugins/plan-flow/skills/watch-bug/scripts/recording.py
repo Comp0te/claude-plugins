@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Turn a screen recording into labelled contact sheets and a list of the moments the screen changes."""
-import argparse, json, math, pathlib, re, shutil, subprocess, sys, unicodedata
+import argparse, json, math, pathlib, re, shutil, subprocess, sys, time, unicodedata
 
 SHEET_WIDTH = 2400
 GAP = 8
@@ -10,6 +10,10 @@ CHANGE_FLOOR = 0.15
 CHANGE_GAP = 0.25
 MAX_CHANGES = 40
 SILENCE_DB = -45
+TIME_LIMIT = 100  # seconds for the whole call: below the Bash tool's 120, so ffmpeg never outlives it
+STARTED = time.monotonic()
+# The recording is untrusted: only real video containers, so no playlist can name another file or a host.
+SOURCE = ("-protocol_whitelist", "file", "-format_whitelist", "mov,matroska")
 
 
 class Unreadable(Exception):
@@ -17,7 +21,17 @@ class Unreadable(Exception):
 
 
 def run(*args):
-    return subprocess.run(args, capture_output=True, text=True, errors="replace")
+    left = max(TIME_LIMIT - (time.monotonic() - STARTED), 0.1)
+    try:
+        return subprocess.run(args, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace",
+                              timeout=left)
+    except subprocess.TimeoutExpired:
+        raise Unreadable(f"took longer than {TIME_LIMIT} s: cut out the part that shows the bug") from None
+
+
+def source(path):
+    """`file:` and an absolute path keep a name like `http:x.mp4` or `-report` a plain file."""
+    return f"file:{path.absolute()}"
 
 
 def loose(name):
@@ -40,20 +54,21 @@ def find_video(raw):
 def probe(path):
     out = run("ffprobe", "-v", "error", "-show_entries",
               "format=duration:stream=codec_type,width,height,avg_frame_rate:stream_side_data=rotation",
-              "-of", "json", str(path))
-    data = json.loads(out.stdout or "{}")
-    streams = data.get("streams", [])
-    video = next((s for s in streams if s.get("codec_type") == "video"), None)
+              "-of", "json", *SOURCE, source(path))
     try:
+        data = json.loads(out.stdout)
+        streams = data["streams"]
+        video = next(s for s in streams if s.get("codec_type") == "video")
         duration = float(data["format"]["duration"])
-    except (KeyError, ValueError):
-        duration = 0
-    if out.returncode or not video or duration <= 0:
+        width, height = video["width"], video["height"]
+        turned = any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in video.get("side_data_list", []))
+        num, den = (int(n) for n in video["avg_frame_rate"].split("/"))
+    except (KeyError, ValueError, StopIteration):
+        raise Unreadable(f"not a video: {path}") from None
+    if out.returncode or not 0 < duration < math.inf or min(width, height) <= 0:
         raise Unreadable(f"not a video: {path}")
-    width, height = video["width"], video["height"]
-    if any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in video.get("side_data_list", [])):
+    if turned:
         width, height = height, width
-    num, den = (int(n) for n in video["avg_frame_rate"].split("/"))
     return {"duration": round(duration, 2), "width": width, "height": height,
             "fps": round(num / den, 2) if den else 0,
             "audio": any(s.get("codec_type") == "audio" for s in streams)}
@@ -73,14 +88,15 @@ def sheets(path, info, out_dir, name, start, end, fps, limit):
     ticks = math.ceil(round((end - start) * fps, 6)) + 1
     # round=up: tick N shows the last frame at or before N. The padding gives the final state a tile.
     chain = (f"tpad=stop_mode=clone:stop_duration={2 / fps:.6f},fps=fps={fps:.6f}:round=up,"
-             f"trim=end_frame={ticks},showinfo,scale={tile}:-2,"
+             f"trim=end_frame={ticks},metadata=add:key=tile:value=1,metadata=print:key=tile:file=-,scale={tile}:-2,"
              f"tile={columns}x{rows}:padding={GAP}:color=red")
     for old in out_dir.glob(f"{name}-*.png"):
         old.unlink()
     out = run("ffmpeg", "-hide_banner", "-nostats", "-y", "-ss", str(start), "-t", str(end - start),
-              "-i", str(path), "-an", "-vf", chain, "-frames:v", str(limit),
-              str(out_dir / f"{name}-%d.png"))
-    shown = re.findall(r"\bn: *\d+ pts:.*?pts_time:([\d.]+)", out.stderr)
+              *SOURCE, "-i", source(path), "-an", "-vf", chain, "-frames:v", str(limit),
+              str(out_dir).replace("%", "%%") + f"/{name}-%d.png")
+    # Read from stdout: stderr repeats the file's own tags, which can imitate any log line.
+    shown = re.findall(r"^frame:\d+ +pts:\d+ +pts_time:(\d+(?:\.\d+)?)$", out.stdout, re.M)
     times = [round(min(start + float(t), end), 2) for t in shown]
     files = sorted(out_dir.glob(f"{name}-*.png"))
     if out.returncode or not files or not times:
@@ -91,7 +107,7 @@ def sheets(path, info, out_dir, name, start, end, fps, limit):
 
 
 def changes(path):
-    out = run("ffmpeg", "-v", "error", "-i", str(path), "-an", "-vf",
+    out = run("ffmpeg", "-v", "error", *SOURCE, "-i", source(path), "-an", "-vf",
               "scale=320:-2,scdet=threshold=0,metadata=print:key=lavfi.scd.score:file=-", "-f", "null", "-")
     bursts = []
     for time, score in re.findall(r"pts_time:([\d.]+)\s+lavfi\.scd\.score=([\d.]+)", out.stdout):
@@ -110,10 +126,10 @@ def changes(path):
 def sound(path, info):
     if not info["audio"]:
         return []
-    out = run("ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af",
-              f"silencedetect=n={SILENCE_DB}dB:d=0.3", "-f", "null", "-")
+    out = run("ffmpeg", "-hide_banner", "-nostats", *SOURCE, "-i", source(path), "-vn", "-af",
+              f"silencedetect=n={SILENCE_DB}dB:d=0.3,ametadata=print:file=-", "-f", "null", "-")
     spans, at = [], 0.0
-    for kind, time in re.findall(r"silence_(start|end): (-?[\d.]+)", out.stderr):
+    for kind, time in re.findall(r"^lavfi\.silence_(start|end)=(-?\d+(?:\.\d+)?)$", out.stdout, re.M):
         time = max(float(time), 0)
         if kind == "start" and time - at > 0.05:
             spans.append([round(at, 2), round(time, 2)])
@@ -152,7 +168,7 @@ def main(argv=None):
                       **sheets(path, info, args.out_dir, "overview", 0, info["duration"], 1, OVERVIEW_SHEETS)}
         elif args.command == "zoom":
             start, end = max(args.start, 0), min(args.end, info["duration"])
-            if start >= end or args.fps <= 0:
+            if not (start < end and args.fps > 0):
                 raise Unreadable(f"empty range: {args.start} to {args.end} in {info['duration']} s")
             name = f"zoom-{start:g}-{end:g}"
             result = sheets(path, info, args.out_dir, name, start, end, min(args.fps, info["fps"] or args.fps),
@@ -162,7 +178,9 @@ def main(argv=None):
                 raise Unreadable(f"{args.at} is outside the recording ({info['duration']} s)")
             at = min(args.at, max(info["duration"] - 0.2, 0))
             target = args.out_dir / f"frame-{at:g}.png"
-            out = run("ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i", str(path), "-frames:v", "1", str(target))
+            target.unlink(missing_ok=True)
+            out = run("ffmpeg", "-v", "error", "-y", "-ss", str(at), *SOURCE, "-i", source(path), "-frames:v", "1",
+                      "-update", "1", str(target))
             if out.returncode or not target.is_file():
                 raise Unreadable(f"no frame at {at}: {out.stderr.strip()[-300:]}")
             result = {"file": str(target), "time": at}

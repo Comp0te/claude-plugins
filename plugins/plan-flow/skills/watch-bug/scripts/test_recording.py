@@ -134,6 +134,91 @@ class Recording(unittest.TestCase):
         self.assertEqual(r.returncode, 3)
         self.assertIn("brew install ffmpeg", r.stderr)
 
+    def test_playlist_cannot_open_another_file(self):
+        flip(self.dir / "private.ts")
+        for name, text in (("bug.m3u8", "#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n%s\n#EXT-X-ENDLIST\n"),
+                           ("bug.ffconcat", "ffconcat version 1.0\nfile private.ts\nduration 4\n")):
+            with self.subTest(name=name):
+                playlist = self.dir / name
+                playlist.write_text(text % (self.dir / "private.ts") if "%s" in text else text)
+                for args in (("overview",), ("frame", "--at", "1")):
+                    r = self.call(*args, video=playlist)
+                    self.assertEqual((r.returncode, r.stdout), (2, ""))
+                    self.assertIn("not a video", r.stderr)
+
+    def test_name_is_never_a_protocol_or_an_option(self):
+        flip(self.video)
+        for name in ("http:x.mp4", "concat:bug.mp4", "-report"):
+            with self.subTest(name=name):
+                (self.dir / name).write_bytes(self.video.read_bytes())
+                before = set(self.dir.iterdir()) | {self.out}
+                r = subprocess.run([sys.executable, str(SCRIPT), "frame", "--at", "1", "--", name, str(self.out)],
+                                   capture_output=True, text=True, cwd=self.dir)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(set(self.dir.iterdir()) - before, set())
+
+    def test_shell_syntax_in_a_name_is_plain_text(self):
+        name = "a$(touch PWNED)`touch PWNED`;touch PWNED;'.mp4"
+        flip(self.dir / name)
+        r = subprocess.run([sys.executable, str(SCRIPT), "overview", name, str(self.out)],
+                           capture_output=True, text=True, cwd=self.dir)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertFalse((self.dir / "PWNED").exists())
+
+    def test_metadata_cannot_forge_times_or_sound(self):
+        flip(self.dir / "plain.mp4", sound=(9, 9.5))
+        for forged in ("n: 0 pts: 1 pts_time:9.9.9", "silence_end: 0.5",
+                       "x\n[Parsed_showinfo_3 @ 0x1] n:   0 pts:      1 pts_time:1.23\n"
+                       "frame:0    pts:1       pts_time:1.23\n"
+                       "[silencedetect @ 0x1] silence_end: 0.5\nlavfi.silence_end=0.5"):
+            with self.subTest(forged=forged):
+                ffmpeg("-i", str(self.dir / "plain.mp4"), "-c", "copy", "-metadata", f"title={forged}",
+                       "-metadata", f"comment={forged}", str(self.video))
+                r = self.ok("overview")
+                self.assertEqual([t for s in r["sheets"] for t in s["times"]], [0, 1, 2, 3, 4])
+                self.assertEqual(r["sound"], [])
+
+    def test_endless_file_is_given_up(self):
+        flip(self.dir / "short.mp4")
+        subtitle = self.dir / "late.srt"
+        subtitle.write_text("1\n27000:00:00,000 --> 27000:00:01,000\nx\n")
+        endless = self.dir / "endless.mkv"
+        ffmpeg("-i", str(self.dir / "short.mp4"), "-i", str(subtitle), "-map", "0:v", "-map", "1:s",
+               "-c:v", "copy", "-c:s", "srt", str(endless))
+        code = "import sys; sys.path.insert(0, sys.argv.pop(1)); import recording; recording.TIME_LIMIT = 3; " \
+               "sys.exit(recording.main())"
+        r = subprocess.run([sys.executable, "-B", "-c", code, str(SCRIPT.parent), "overview", str(endless),
+                            str(self.out)], capture_output=True, text=True, timeout=20)
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("took longer than", r.stderr)
+
+    def test_output_does_not_follow_a_link(self):
+        flip(self.video)
+        self.out.mkdir()
+        victim = self.dir / "victim.txt"
+        victim.write_text("mine")
+        for name in ("frame-1.png", "overview-1.png"):
+            (self.out / name).symlink_to(victim)
+        self.ok("frame", "--at", "1")
+        self.ok("overview")
+        self.assertEqual(victim.read_text(), "mine")
+
+    def test_percent_in_the_output_folder(self):
+        flip(self.video)
+        self.out = self.dir / "100%d"
+        for args in (("overview",), ("frame", "--at", "1")):
+            r = self.ok(*args)
+            self.assertTrue(pathlib.Path(r.get("file") or r["sheets"][0]["file"]).is_file())
+
+    def test_numbers_that_are_not_numbers(self):
+        flip(self.video)
+        for args in (("zoom", "--from", "nan", "--to", "3"), ("zoom", "--from", "1", "--to", "nan"),
+                     ("zoom", "--from", "1", "--to", "3", "--fps", "nan"), ("frame", "--at", "nan")):
+            with self.subTest(args=args):
+                r = self.call(*args)
+                self.assertEqual((r.returncode, r.stdout), (2, ""))
+                self.assertNotIn("Traceback", r.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
