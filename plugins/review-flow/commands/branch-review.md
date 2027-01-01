@@ -3,7 +3,7 @@ description: Pre-PR review gate for the current branch. Dispatches focused revie
 argument-hint: [base-branch]
 ---
 
-<!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. The other rules here are a short form of the blocks in shared/review-flow/: a rule changed there is changed here by hand. -->
+<!-- Text between shared:NAME markers is generated from shared/: edit the source there and run scripts/sync-shared.py. Other rules that several review-flow commands state are kept in step by hand. -->
 
 Run a report-only review of the current branch. Never modify a git-tracked file, commit or push. The one exception is the probe pass in step 4, run by you alone and reverted at once. The only files you write are the two in step 5, both inside the git-excluded `.claude/reviews/`, plus throwaway PoC files in the session's scratch directory, deleted afterwards. Findings are reported; fixing them is the user's separate decision.
 
@@ -47,6 +47,7 @@ Stop at the first that resolves:
 
 ## 2. Dispatch focused reviewer agents (parallel, background)
 
+<!-- shared:roster -->
 From the agent types available in this session, select every reviewer-style agent whose declared trigger matches this diff. No hardcoded roster: project-level agents count too.
 
 - A test-coverage reviewer marked "use on every review" → always.
@@ -62,6 +63,7 @@ From the agent types available in this session, select every reviewer-style agen
 Over the cap, drop the agents whose subject the diff touches least; never the security or test-coverage reviewer. **Say in the report which matched agents you dropped and why.**
 
 **The deletion check is a standing dispatch outside the cap, at any size.** Dispatch it when the change removes or replaces meaningful code (not pure renames, moves or whitespace), or leaves comments, docstrings or docs standing next to code it rewrote. Use an agent whose description declares removed or replaced code as its subject. Give it the same read path, diff scope and gate result, but **not the requirement or the author's intent**: it has to judge the removal independently. If the session has no such agent, send a general one this brief:
+<!-- /shared:roster -->
 
 <!-- shared:deletion-check-brief -->
 
@@ -111,10 +113,12 @@ Do not run a general correctness pass yourself.
 
 ## 4. Classify
 
+<!-- shared:how-to-wait -->
 **Waiting.** Reports arrive on their own; never poll the task list or output files, and never sleep in short steps or in the background.
 
 - In the session the user started: say in one line which agents are still out and end the turn.
 - Where ending the turn would end the run (you are a subagent, or the run is non-interactive): dispatch with `run_in_background: false`, all in one message, and the same for every later agent this command sends to the background. Only if a result says the agent went to the background anyway, block with one long `perl -e 'sleep <n>'`, sized to the slowest agent and with a matching tool timeout, as the only call of its turn. When a report cuts it short, stop the leftover timer with `TaskStop` before waiting again or finishing.
+<!-- /shared:how-to-wait -->
 
 If an agent fails, note `<name> failed: <reason>` in the report and go on.
 
@@ -144,9 +148,11 @@ If reaching the effect takes three unstated conditions, it is `internal`. Cheap 
 
 **Confirm scope.** Correct a reviewer that was working blind: code that merely moved is not introduced; a latent bug the diff newly made reachable is. If you cannot tell, it is `introduced`.
 
+<!-- shared:disagreement-and-noise -->
 **Record disagreement.** When one check raised a finding and another examined the same code and cleared it, work out which question the clearing check actually answered. If it answered a narrower or different one, keep the finding and put the disagreement in `contested:`. Drop the finding only if the clearance is on point and correct, and say which check settled it.
 
 **Drop noise**: a finding whose code you have read, that no evidence supports and you are not confident is real. One you doubt but cannot refute stays.
+<!-- /shared:disagreement-and-noise -->
 
 **Prove High and Critical security findings**, whichever check raised them. This applies to `introduced` ones whose `evidence` is not yet `verified`; others get no `poc:` line.
 

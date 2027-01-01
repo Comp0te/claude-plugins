@@ -1,0 +1,4 @@
+5. `git archive` unavailable → `git -c core.hooksPath=/dev/null worktree add <scratchpad>/pr-<N>-publish refs/pr/<N>`, and confirm its `git rev-parse HEAD` equals the head SHA before anything reads it. Remove the worktree at the end, even if a later step failed.
+6. Everything failed → `gh api repos/<owner>/<repo>/contents/<path>?ref=<head-sha>`, which only you can reach: the gate has no shell. Either inline the cited head regions into the gate's prompt, or skip the gate and move every ungated finding to `hold`. Say which and why.
+
+When the gate gets anything less than the whole head, also give it `git diff --name-only <merge-base> <head-sha>`: files outside that list are identical in the local checkout and safe to read (list in the preview the ones it read there), files inside it are not, and an excerpt too thin to settle a finding returns `inconclusive: unreadable`, never a read of the stale file.
