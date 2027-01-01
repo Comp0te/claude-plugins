@@ -9,21 +9,9 @@
   "operating-assumptions": {
     "source": "shared/review-flow/operating-assumptions.md",
     "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md",
-      "plugins/review-flow/commands/pr-recheck.md",
-      "plugins/review-flow/commands/pr-publish.md",
       "plugins/review-flow/commands/address-review.md",
       "plugins/review-flow/commands/branch-recheck.md",
       "plugins/review-flow/commands/review-and-fix.md"
-    ]
-  },
-  "handoff-header-schema": {
-    "source": "shared/review-flow/handoff-header-schema.md",
-    "targets": [
-      "plugins/review-flow/commands/pr-review.md",
-      "plugins/review-flow/commands/pr-publish.md",
-      "plugins/review-flow/commands/pr-recheck.md"
     ]
   },
   "roster": {
@@ -33,26 +21,10 @@
       "plugins/review-flow/commands/pr-review.md"
     ]
   },
-  "evidence-levels": {
-    "source": "shared/review-flow/evidence-levels.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
-    ]
-  },
   "consequence-bar": {
     "source": "shared/review-flow/consequence-bar.md",
     "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/branch-recheck.md"
-    ]
-  },
-  "deletion-check": {
-    "source": "shared/review-flow/deletion-check.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
     ]
   },
   "deletion-check-brief": {
@@ -62,13 +34,6 @@
       "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/pr-recheck.md",
       "plugins/review-flow/commands/branch-recheck.md"
-    ]
-  },
-  "deletion-check-rationale": {
-    "source": "shared/review-flow/deletion-check-rationale.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
     ]
   },
   "how-to-wait": {
@@ -81,23 +46,12 @@
   "assign-severity": {
     "source": "shared/review-flow/assign-severity.md",
     "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/branch-recheck.md"
-    ]
-  },
-  "rate-before-drop": {
-    "source": "shared/review-flow/rate-before-drop.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
     ]
   },
   "medium-consequence": {
     "source": "shared/review-flow/medium-consequence.md",
     "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md",
       "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
@@ -108,38 +62,9 @@
       "plugins/review-flow/commands/pr-review.md"
     ]
   },
-  "security-poc": {
-    "source": "shared/review-flow/security-poc.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
-    ]
-  },
-  "field-syntax": {
-    "source": "shared/review-flow/field-syntax.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
-    ]
-  },
-  "key-spellings": {
-    "source": "shared/review-flow/key-spellings.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
-    ]
-  },
-  "rule-candidates": {
-    "source": "shared/review-flow/rule-candidates.md",
-    "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md"
-    ]
-  },
   "gate-exit-status": {
     "source": "shared/review-flow/gate-exit-status.md",
     "targets": [
-      "plugins/review-flow/commands/pr-recheck.md",
       "plugins/review-flow/commands/address-review.md",
       "plugins/review-flow/commands/branch-recheck.md",
       "plugins/review-flow/commands/review-and-fix.md"
@@ -148,9 +73,6 @@
   "execution-trust": {
     "source": "shared/review-flow/execution-trust.md",
     "targets": [
-      "plugins/review-flow/commands/branch-review.md",
-      "plugins/review-flow/commands/pr-review.md",
-      "plugins/review-flow/commands/pr-recheck.md",
       "plugins/review-flow/commands/branch-recheck.md"
     ]
   },
@@ -177,9 +99,7 @@
   "bind-pr-number": {
     "source": "shared/review-flow/bind-pr-number.md",
     "targets": [
-      "plugins/review-flow/commands/address-review.md",
-      "plugins/review-flow/commands/pr-publish.md",
-      "plugins/review-flow/commands/pr-recheck.md"
+      "plugins/review-flow/commands/address-review.md"
     ]
   }
 }
