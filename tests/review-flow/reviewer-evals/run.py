@@ -36,7 +36,7 @@ WARNING_LINE = (
 )
 
 # Opening of the command paragraph that tells agents how to treat a passed requirement.
-REQ_PARAGRAPH = "**When a requirement was passed, tell every agent this too, verbatim:"
+REQ_PARAGRAPH = "> The requirement is context for judging what you find,"
 
 MAX_TURNS = "40"  # D7
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
