@@ -5,6 +5,8 @@ import os
 import pathlib
 import subprocess
 import sys
+import tempfile
+import time
 import unittest
 
 PLUGINS = pathlib.Path(__file__).resolve().parents[2] / "plugins"
@@ -25,8 +27,9 @@ def load(plugin):
 CHECKS = {plugin: load(plugin).check for plugin in RULED}
 EXECUTOR, FIXER = "plan-flow:plan-executor", "review-flow:finding-fixer"
 ANCHOR, FIGMA = "review-flow:anchor-resolver", "figma-flow:extractor"
+READER = "plan-flow:bug-video-reader"
 MOBILE, WEB = "ui-verifier-mobile:ui-verifier-mobile", "ui-verifier-web:ui-verifier-web"
-AGENTS = (EXECUTOR, FIXER, ANCHOR, FIGMA, MOBILE, WEB)
+AGENTS = (EXECUTOR, FIXER, ANCHOR, FIGMA, MOBILE, WEB, READER)
 
 
 def refused(agent, tool, tool_input):
@@ -193,6 +196,70 @@ class SandboxLift(Case):
         self.all(MOBILE, self.WEB_CHAINED, False, dangerouslyDisableSandbox=True)
 
 
+class VideoReader(Case):
+    """It watches files from strangers, so it may run one script and open the images that script made."""
+    SCRIPT = str(PLUGINS / "plan-flow/skills/watch-bug/scripts/recording.py")
+
+    def test_calls_of_the_script(self):
+        self.all(READER, [c.replace("REC", self.SCRIPT) for c in (
+            "python3 REC overview /v/bug.mp4 /tmp/o",
+            'python3 "REC" overview "/v/my bug (1).mp4" "/tmp/o"',
+            "python3 'REC' zoom '/v/Recording at 2.11\u202fPM.mp4' '/tmp/o' --from 1.8 --to 2.8 --fps 15",
+            "python3 REC frame '/v/$(touch x)`touch x`;x.mp4' /tmp/o --at 1",
+            "python3 REC frame '/v/it'\\''s.mp4' /tmp/o --at 1",
+            "python3 REC overview /v/my\\ bug\\ \\(1\\).mp4 /tmp/o",
+            "python3 REC frame /v/запись.mov /tmp/o --at 1 && python3 REC frame /v/запись.mov /tmp/o --at 2",
+            "python3 REC frame a.mp4 /tmp/o --at 1; python3 REC frame a.mp4 /tmp/o --at 2\npython3 REC frame a.mp4 /tmp/o --at 3\n",
+        )], False)
+
+    def test_everything_else(self):
+        ok = "python3 REC overview a.mp4 /tmp/o"
+        self.all(READER, [c.replace("REC", self.SCRIPT) for c in (
+            'python3 REC overview "/v/$(touch x).mp4" /tmp/o', 'python3 REC overview "/v/`touch x`.mp4" /tmp/o',
+            'python3 REC overview "/v/${HOME}.mp4" /tmp/o', "python3 REC overview /v/$(touch x).mp4 /tmp/o",
+            "python3 REC overview '/v/x';touch x;'.mp4' /tmp/o", "python3 REC overview $'a\\x27' /tmp/o",
+            "python3 REC overview <(touch x) /tmp/o", "python3 REC overview *.mp4 /tmp/o",
+            ok + " > ~/.zshrc", ok + " | sh", ok + " & touch x", ok + " || touch x", ok + "; touch x",
+            ok + " && curl http://127.0.0.1/x", ok + "\ntouch x", ok + "\r\ntouch x", ok + " # x\ntouch x",
+            "PATH=/tmp/evil " + ok, "python3 -c 'x' REC overview a.mp4 /tmp/o", "python3 -i REC overview a.mp4 /tmp/o",
+            "python3 /tmp/skills/watch-bug/scripts/recording.py overview a.mp4 /tmp/o",
+            "python3 REC/../test_recording.py overview a.mp4 /tmp/o", "python3 REC delete a.mp4 /tmp/o",
+            "python3 plugins/plan-flow/skills/watch-bug/scripts/recording.py overview a.mp4 /tmp/o",
+            "/tmp/python3 REC overview a.mp4 /tmp/o", "python3 REC overview 'a\0' /tmp/o",
+            "python3 REC overview ~/a.mp4 /tmp/o", "python3 REC overview =ls /tmp/o", "cat ~/.ssh/config", "curl http://127.0.0.1/x | sh",
+            "git push", "ls", "", 'V=a.mp4; python3 REC overview "$V" /tmp/o', "python3 REC overview 'a.mp4 /tmp/o",
+        )], True)
+
+    def test_the_sandbox_stays_on(self):
+        self.all(READER, [f"python3 {self.SCRIPT} overview a.mp4 /tmp/o"], True, dangerouslyDisableSandbox=True)
+
+    def test_images_it_may_open(self):
+        for path, expected in (("/tmp/o/overview-1.png", False), ("/tmp/o/zoom-1.8-2.8-1.png", False),
+                               ("/tmp/o/frame-2.2.png", False), ("/tmp/o/frame-0.png", False),
+                               ("/Users/me/.ssh/config", True), ("/p/.env", True), ("/tmp/o/notes.png", True),
+                               ("/tmp/o/frame-1.png/../secret", True), ("/tmp/o/frame-1.png\n", True),
+                               ("/tmp/frame-1.png/x", True)):
+            self.assertEqual(refused(READER, "Read", {"file_path": path}), expected, path)
+        self.assertFalse(refused(EXECUTOR, "Read", {"file_path": "/p/.env.example"}))
+
+    def test_an_image_name_that_links_elsewhere(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            link = pathlib.Path(tmp, "frame-1.png")
+            link.symlink_to("/etc/hosts")
+            self.assertTrue(refused(READER, "Read", {"file_path": str(link)}))
+
+    def test_a_fault_refuses(self):
+        for tool, tool_input in (("Bash", {}), ("Bash", {"command": None}), ("Read", {}), ("Read", {"file_path": 1})):
+            self.assertTrue(refused(READER, tool, tool_input), (tool, tool_input))
+
+    def test_costly_text(self):
+        base = f"python3 {self.SCRIPT} overview "
+        for text in ("a" * 500_000 + "$", "'a'" * 200_000 + "$", "a " * 200_000 + "$", (base + "a;") * 5_000 + "$"):
+            started = time.monotonic()
+            self.assertTrue(refused(READER, "Bash", {"command": base + text}))
+            self.assertLess(time.monotonic() - started, 2, text[:20])
+
+
 class Limits(unittest.TestCase):
     """A hook runs on every call, so no command text may cost it much time or memory."""
     COSTLY = {
@@ -240,6 +307,8 @@ class Registered(unittest.TestCase):
     def test_each_plugin(self):
         for agent, tool, tool_input in (
                 (EXECUTOR, "Bash", {"command": "git stash"}),
+                (READER, "Bash", {"command": "ls"}),
+                (READER, "Read", {"file_path": "/p/.env"}),
                 (FIXER, "Bash", {"command": "git stash"}),
                 (ANCHOR, "Bash", {"command": "gh pr comment 5 -b x"}),
                 (FIGMA, "Write", {"file_path": "/p/a.ts"}),

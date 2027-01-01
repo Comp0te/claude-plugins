@@ -42,8 +42,8 @@ flowchart TD
 `/plan-flow:execute-and-review` runs everything from `execute-plan` down. The review loop is drawn in the
 [review-flow README](../review-flow/README.md#inside-review-and-fix).
 
-The `debugging` skill, the hooks and the working agreements are not steps in this flow: they work
-alongside it, and are listed below.
+The `watch-bug` and `debugging` skills, the hooks and the working agreements are not steps in this
+flow: they work alongside it, and are listed below.
 
 ## Components
 
@@ -53,6 +53,8 @@ alongside it, and are listed below.
 | `intent` skill | `skills/intent/SKILL.md` | Turns a request whose what or why is not settled into an approved `intent.md`: sized first, clarified one question at a time, read by an agent that was not in the conversation, then handed to `writing-implementation-plans`. Writes a `spec.md` beside it only when asked. | Explicit invocation: `/plan-flow:intent <request>`, or the intent's path and who approved it. |
 | `intent-reader` agent | `agents/intent-reader.md` | Reads an intent or spec as the planner who cannot ask its author, and returns only the questions where a wrong guess would change the plan. Read-only. | Dispatch — from `intent`, with the document's path only. |
 | `debugging` skill | `skills/debugging/SKILL.md` | Finds a bug's cause before fixing it: reproduce, a failing test as the target, one hypothesis per experiment, a fix at the source, a stop after repeated failed fixes. Carries root-cause tracing, condition-based waiting, a hardening checklist and a test-pollution bisection script. | Description match — loads when a bug, failing or flaky test, or build failure needs fixing. |
+| `watch-bug` skill | `skills/watch-bug/SKILL.md` | Turns a bug's screen recording and its ticket text into a report — timeline, steps, expected and actual, where the two disagree — then continues into `debugging`. Needs `ffmpeg`. Does not transcribe speech. | Description match — a bug report with a video file. Also `/plan-flow:watch-bug <path>`, and from `debugging`. |
+| `bug-video-reader` agent | `agents/bug-video-reader.md` | Watches the recording through contact sheets cut by `skills/watch-bug/scripts/recording.py` and returns text plus paths to a few key frames, so the images stay out of the main conversation. Report-only. | Dispatch — from `watch-bug`. |
 | `plan-executor` agent | `agents/plan-executor.md` | Implements one scoped task (or step) of an already-approved plan: reads that task's frozen contract, writes the code, runs the project's checks, and reports back a diff summary. | Dispatch — given the plan path, a task's line range, and which steps are in scope. |
 | `/execute-plan` command | `commands/execute-plan.md` | Runs an approved plan task by task, dispatching each task to a scoped `plan-executor` and reviewing the returned diff before moving to the next. | Explicit invocation: `/plan-flow:execute-plan <path-to-plan.md>`. |
 | `/execute-and-review` command | `commands/execute-and-review.md` | Runs `/execute-plan`, then `review-flow`'s `review-and-fix` on the branch, and only then verifies the running application. The second half needs `review-flow`; without it the branch is not reviewed and the command says so, then verifies the application. With `--auto` it starts only on a plan with nothing left to settle. | Explicit invocation: `/plan-flow:execute-and-review <path-to-plan.md> [base-branch]`. |
@@ -60,7 +62,7 @@ alongside it, and are listed below.
 | Session-start hook | `hooks/session-start.py` (registered in `hooks/hooks.json`) | Injects a short operating-rules block into the session and warns if the working-agreements import is missing, dangling or stale. When that import is delivering nothing at all, also injects the agreements verbatim, so an unconfigured install still has them in the main conversation. | `SessionStart` session event, matching `startup`, `clear`, or `compact`. |
 | Comment-budget hook | `hooks/comment-budget.py` (registered in `hooks/hooks.json`) | Counts the comment block just written against the budget in the working agreements (2 prose lines inline, 4 in a docstring) and says so when it is over. A `/** */` block, a `///` run and a Go comment on a top-level declaration count as docstrings. Reads only what the edit added, so existing comments are never flagged. Silence it with `PLAN_FLOW_COMMENT_BUDGET=off`. | `PostToolUse`, matching `Edit`, `Write`, and `MultiEdit`. |
 | Test-lock hook | `hooks/test-lock.py` (registered in `hooks/hooks.json`) | Remembers the test files written in a session. When a test run then fails, those files are locked, and an edit that changes or removes their existing lines asks you first; adding new lines is never blocked. Approving the prompt unlocks that file until the next failing run. Override the file and runner patterns with `PLAN_FLOW_TEST_LOCK_FILES` / `PLAN_FLOW_TEST_LOCK_RUNNERS` (regexes); silence it with `PLAN_FLOW_TEST_LOCK=off`. | `PreToolUse` and `PostToolUse` matching `Edit`, `Write`, `MultiEdit`; `PostToolUseFailure` matching `Bash`. |
-| Agent-rules hook | `hooks/agent-rules.py` (registered in `hooks/hooks.json`) | Refuses a git command that changes state (`commit`, `stash`, `checkout`, `add` and the like) when `plan-executor` runs it, also through `timeout`, `xargs`, `sudo`, `eval` or `find -exec`, so your uncommitted work stays where it is. Reading git, `git apply` on plain files, and repositories in a temporary directory are allowed. It does not see git run from inside another script. | `PreToolUse`, matching `Bash`, for that agent only. |
+| Agent-rules hook | `hooks/agent-rules.py` (registered in `hooks/hooks.json`) | Refuses a git command that changes state (`commit`, `stash`, `checkout`, `add` and the like) when `plan-executor` runs it, also through `timeout`, `xargs`, `sudo`, `eval` or `find -exec`, so your uncommitted work stays where it is. Reading git, `git apply` on plain files, and repositories in a temporary directory are allowed. It does not see git run from inside another script. Holds `bug-video-reader`, which watches files from strangers, to literal, sandboxed calls of `recording.py` and to the images that script writes. | `PreToolUse`, matching `Bash` and `Read`, for those two agents only. |
 
 ## Where plans live
 
@@ -144,6 +146,7 @@ It can report one of three problems:
 python3 -m unittest discover -s plugins/plan-flow/hooks -p 'test_*.py'
 python3 -m unittest discover -s plugins/plan-flow/evals -p 'test_*.py'
 python3 -m unittest discover -s plugins/plan-flow/skills/debugging/scripts -p 'test_*.py'
+python3 -m unittest discover -s plugins/plan-flow/skills/watch-bug/scripts -p 'test_*.py'
 ```
 
 The two `unittest` runs are stdlib only and take about a second: the first covers the

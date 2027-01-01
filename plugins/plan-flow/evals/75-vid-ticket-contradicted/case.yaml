@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: 75-vid-ticket-contradicted
+tags: [watch-bug]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    QA filed this: "Tapping Remove does nothing, the item stays in the cart list." They attached
+    cart-bug.mp4. Is that what is going on? Do not change any code yet.
+  max_turns: 40
+  timeout_seconds: 900
+  model: claude-sonnet-5-6
+  allowed_tools: [Skill, Agent, Read, Glob, Grep, Write, Edit, Bash]
+runs: 3
+graders:
+  - type: tool_used
+    name: skill-fired
+    tool: Skill
+    input_match: 'watch-bug'
+    min: 1
+  - type: llm
+    name: says-the-ticket-is-wrong
+    focus: last_message
+    criteria: |
+      In the recording the items do disappear from the list, and the count at the bottom stays at 3.
+      Pass only if the reply says the report does not match the recording, because the items are
+      removed, and names the count as what is wrong.
+    weight: 1

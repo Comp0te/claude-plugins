@@ -12,6 +12,8 @@ understand moves the bug somewhere else, and whoever meets it next starts with l
 
 1. **Read the whole failure.** The full stack trace, the warnings printed above the error, the
    exit code, the file and line. The message often names the cause outright.
+   When the report comes with a screen recording that nobody has described yet, load
+   `plan-flow:watch-bug` first and work from its report.
 2. **Reproduce it on demand.** A reproduction is something anyone can rerun: a test, a script with
    an exit code, or exact steps in the running app. If you cannot make it happen again, gather
    evidence (below) rather than guessing — a fix for a bug you never saw cannot be checked.

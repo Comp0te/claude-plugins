@@ -17,6 +17,7 @@ TIER_FLAGS = {
     "debugging":      ["--allow-tools", "Write", "Edit", "Bash"],
     "intent":         ["--allow-tools", "Write", "Edit"],
     "review-reception": ["--allow-tools", "Write", "Edit", "Bash"],
+    "watch-bug":      ["--allow-tools", "Write", "Edit", "Bash"],
 }
 COMMON_FLAGS = ["--ablation", "none", "--scaffold", "--judge-model", "claude-opus-5-6",
                 "--threshold", "0", "--no-publish", "--trust-plugin", "-j", "2"]
@@ -33,6 +34,8 @@ RULES = [
     ("plugins/plan-flow/skills/writing-implementation-plans/SKILL.md", [("tier", "plan-trigger")]),
     ("plugins/plan-flow/skills/intent/*", [("tier", "intent")]),
     ("plugins/plan-flow/skills/debugging/*", [("tier", "debugging")]),
+    ("plugins/plan-flow/skills/watch-bug/*", [("tier", "watch-bug")]),
+    ("plugins/plan-flow/agents/bug-video-reader.md", [("tier", "watch-bug")]),
     ("plugins/plan-flow/agents/plan-executor.md", [("tier", "plan-execution")]),
     ("plugins/plan-flow/agents/intent-reader.md", [("tier", "intent")]),
     ("plugins/plan-flow/commands/*", [("tier", "plan-command")]),

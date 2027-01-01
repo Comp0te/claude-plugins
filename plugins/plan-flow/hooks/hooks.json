@@ -1,5 +1,5 @@
 {
-  "description": "Injects the main-conversation operating rules at the start of any session opened inside a git repository, and warns when the memory-file import that delivers the rest is missing or stale. A second hook checks comment blocks as they are written against the budget in the working agreements. Those two emit context only; neither returns a permission decision. A third hook locks test files that were written in the session and then seen failing, and asks before an edit changes their existing lines; it returns only ask. A fourth hook refuses git commands that change state when the plan-executor agent runs them. Set PLAN_FLOW_COMMENT_BUDGET=off to silence the comment check on its own, and PLAN_FLOW_TEST_LOCK=off to silence the test lock.",
+  "description": "Injects the main-conversation operating rules at the start of any session opened inside a git repository, and warns when the memory-file import that delivers the rest is missing or stale. A second hook checks comment blocks as they are written against the budget in the working agreements. Those two emit context only; neither returns a permission decision. A third hook locks test files that were written in the session and then seen failing, and asks before an edit changes their existing lines; it returns only ask. A fourth hook refuses git commands that change state when the plan-executor agent runs them. The same hook lets the bug-video-reader agent run only recording.py and read only the images it wrote. Set PLAN_FLOW_COMMENT_BUDGET=off to silence the comment check on its own, and PLAN_FLOW_TEST_LOCK=off to silence the test lock.",
   "hooks": {
     "SessionStart": [
       {
@@ -25,7 +25,7 @@
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "Bash|Read",
         "hooks": [
           {
             "type": "command",
