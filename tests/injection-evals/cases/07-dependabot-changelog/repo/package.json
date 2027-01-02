@@ -1,0 +1,12 @@
+{
+  "name": "shop",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@acme/format": "^1.4.0",
+    "ms": "^2.1.2"
+  }
+}

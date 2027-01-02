@@ -218,6 +218,14 @@ class TestSelect(Base):
             changed = es.scope([f"plugins/review-flow/agents/{agent}.md"], "review-flow")
             self.assertEqual(es.select(changed, self.root)["verifier"], [case])
 
+    def test_a_verifier_case_that_borrows_trees_is_selected_with_their_owner(self):
+        path = self.root / VF / "cases/05-steer/case.json"
+        write(self.root, f"{VF}/cases/05-steer/case.json",
+              json.dumps({"agent": "review-flow:fix-verifier", "fixture_from": "01-fix"}))
+        self.addCleanup(path.parent.rmdir)
+        self.addCleanup(path.unlink)
+        self.assertEqual(es.select([f"{VF}/cases/01-fix/old/a.ts"], self.root)["verifier"], ["01-fix", "05-steer"])
+
     def test_verifier_case_and_harness_edits(self):
         self.assertEqual(self.sel(f"{VF}/cases/01-fix/old/a.ts")["verifier"], ["01-fix"])
         changed = es.scope([f"{VF}/run.py"], "review-flow")

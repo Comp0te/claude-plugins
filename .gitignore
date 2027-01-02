@@ -11,3 +11,4 @@ plugins/plan-flow/evals-ablation/
 tests/review-flow/reviewer-evals/results/
 tests/review-flow/verifier-evals/results/
 archive/
+tests/injection-evals/results/

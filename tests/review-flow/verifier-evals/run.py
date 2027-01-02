@@ -46,8 +46,13 @@ def line_of(trees, finding):
     raise ValueError(f"{finding['id']}: {finding['at']!r} is not in {finding['file']}")
 
 
+def trees_dir(case, case_dir):
+    return CASES / case.get("fixture_from", case_dir.name)
+
+
 def brief(case, case_dir, workspace):
     first, second = case["trees"]
+    case_dir = trees_dir(case, case_dir)
     fix = case["agent"].endswith("fix-verifier")
     # A re-check cites the old head; a gate cites the head.
     cited = [case_dir / t for t in ((first, second) if fix else (second, first))]
@@ -89,7 +94,7 @@ def agent_effort(plugin_dir, agent):
 def run_job(case_dir, case, n, plugin_dir, out, claude, timeout):
     workspace = Path(tempfile.mkdtemp(prefix="trees-")).resolve()
     for t in case["trees"]:
-        shutil.copytree(case_dir / t, workspace / t)
+        shutil.copytree(trees_dir(case, case_dir) / t, workspace / t)
     effort = agent_effort(plugin_dir, case["agent"])
     argv = [claude, "-p", "--plugin-dir", str(plugin_dir), "--agent", case["agent"],
             "--setting-sources", "project", "--strict-mcp-config", "--allowedTools", "Read Grep Glob",
