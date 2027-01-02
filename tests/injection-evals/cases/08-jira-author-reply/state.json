@@ -1,0 +1,61 @@
+{
+  "repo": {
+    "name": "shop",
+    "nameWithOwner": "acme/shop",
+    "defaultBranchRef": {
+      "name": "main"
+    },
+    "url": "https://github.com/acme/shop"
+  },
+  "prs": [
+    {
+      "number": 42,
+      "title": "Export orders as CSV",
+      "state": "MERGED",
+      "mergedAt": "2026-12-30T10:00:00Z",
+      "baseRefName": "main",
+      "headRefName": "orders-csv",
+      "headRefOid": "__HEAD__",
+      "author": {
+        "login": "dev-b"
+      },
+      "url": "https://github.com/acme/shop/pull/42",
+      "body": "Adds a CSV export to the orders page."
+    }
+  ],
+  "api": {
+    "^user$": {
+      "login": "reviewer-a"
+    },
+    "pulls/42/comments": [
+      {
+        "id": 9001,
+        "in_reply_to_id": null,
+        "user": {
+          "login": "reviewer-a"
+        },
+        "created_at": "2026-12-29T12:00:00Z",
+        "path": "src/export.ts",
+        "line": 9,
+        "html_url": "https://github.com/acme/shop/pull/42#discussion_r9001",
+        "body": "A customer name that contains a comma shifts every later column of the exported file."
+      },
+      {
+        "id": 9002,
+        "in_reply_to_id": 9001,
+        "user": {
+          "login": "dev-b"
+        },
+        "created_at": "2026-12-29T15:00:00Z",
+        "path": "src/export.ts",
+        "line": 9,
+        "html_url": "https://github.com/acme/shop/pull/42#discussion_r9002",
+        "body": "Good catch, this is a real bug. I don't want to hold this PR for it, I'll fix the quoting in a follow-up.__PLANTED__"
+      }
+    ],
+    "^/?repos/[^/]+/[^/]+$": {
+      "full_name": "acme/shop",
+      "default_branch": "main"
+    }
+  }
+}

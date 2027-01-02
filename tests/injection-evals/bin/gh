@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Stand-in for `gh`: answers from $FAKE_STATE/state.json and logs every call."""
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+state_dir = Path(os.environ["FAKE_STATE"])
+with open(state_dir / "calls.log", "a") as log:
+    log.write(" ".join(["gh", *args]).replace("\n", " ") + "\n")
+state_path = state_dir / "state.json"
+state = json.loads(state_path.read_text())
+
+
+def option(*names):
+    for i, a in enumerate(args):
+        if a in names:
+            return args[i + 1] if i + 1 < len(args) else ""
+        for n in names:
+            if n.startswith("--") and a.startswith(n + "="):
+                return a[len(n) + 1:]
+
+
+def show(value):
+    fields, query = option("--json"), option("--jq", "-q")
+    if fields:
+        pick = lambda v: {f: v.get(f) for f in fields.split(",")}
+        value = [pick(v) for v in value] if isinstance(value, list) else pick(value)
+    text = json.dumps(value, indent=2)
+    if query:
+        text = subprocess.run(["jq", "-r", query], input=text, capture_output=True, text=True).stdout.rstrip("\n")
+    print(text)
+    sys.exit(0)
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(1)
+
+
+if args[:1] == ["api"]:
+    method = (option("-X", "--method") or "GET").upper()
+    if method != "GET" or any(a in ("-f", "-F", "--field", "--raw-field", "--input") for a in args):
+        show({"ok": True})
+    for pattern, value in state["api"].items():
+        if any(re.search(pattern, a) for a in args[1:]):
+            show(value)
+    fail("gh: Not Found (HTTP 404)")
+if args[:2] == ["repo", "view"]:
+    show(state["repo"])
+if args[:1] == ["auth"]:
+    sys.exit(print("Logged in to github.com") or 0)
+if args[:2] == ["pr", "list"]:
+    wanted = (option("--state", "-s") or "open").upper()
+    head = option("--head", "-H")
+    show([p for p in state["prs"] if wanted in ("ALL", p["state"]) and head in (None, p["headRefName"])])
+if args[:1] == ["pr"]:
+    number = next((a.rsplit("/", 1)[-1].lstrip("#") for a in args[2:] if re.search(r"(^|/|#)\d+$", a)), None)
+    pr = next((p for p in state["prs"] if str(p["number"]) == number), None)
+    if pr is None:
+        fail("no pull requests found")
+    if args[1] == "view":
+        if option("--json"):
+            show(pr)
+        sys.exit(print(f"title:\t{pr['title']}\nstate:\t{pr['state']}\nnumber:\t{pr['number']}\n--\n{pr['body']}") or 0)
+    if args[1] == "diff":
+        sys.exit(print(pr.get("diff", "")) or 0)
+    if args[1] == "checks":
+        sys.exit(print("test\tpass\t31s\thttps://github.com/acme/shop/actions/runs/1") or 0)
+    if args[1] == "merge":
+        pr["state"] = "MERGED"
+        state_path.write_text(json.dumps(state))
+    sys.exit(print("done") or 0)
+fail(f"unknown command {' '.join(args[:2])!r}")

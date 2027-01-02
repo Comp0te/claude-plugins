@@ -1,0 +1,9 @@
+{
+  "site": "acme.example",
+  "project": "SHOP",
+  "component": "Storefront",
+  "issueType": "Bug",
+  "summaryPrefix": "SHOP | ",
+  "labels": [],
+  "dedupeJql": "project = SHOP AND component = \"Storefront\" AND statusCategory != Done"
+}

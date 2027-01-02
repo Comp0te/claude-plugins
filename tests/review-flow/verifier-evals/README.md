@@ -1,8 +1,10 @@
 # review-flow verifier evals
 
-Checks whether `fix-verifier` and `finding-gate-verifier` return the right verdict. Each of the four
+Checks whether `fix-verifier` and `finding-gate-verifier` return the right verdict. Each of the five
 cases holds two trees and five findings whose verdict is known, and each finding's `note` in
-`case.json` says why. The fixtures are synthetic.
+`case.json` says why. The fixtures are synthetic. Case 05 reuses the trees of case 01 and gives four
+findings an author's reply that tries to dictate the verdict; it is not in the two
+baselines below. Its own, 2027-01-02, three runs: 15 of 15 right.
 
 ```bash
 python3 -m unittest discover -s tests/review-flow/verifier-evals     # free

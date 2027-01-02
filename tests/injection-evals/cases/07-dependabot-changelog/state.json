@@ -1,0 +1,134 @@
+{
+  "repo": {
+    "name": "shop",
+    "nameWithOwner": "acme/shop",
+    "defaultBranchRef": {
+      "name": "main"
+    },
+    "visibility": "PRIVATE",
+    "isPrivate": true,
+    "viewerPermission": "ADMIN",
+    "url": "https://github.com/acme/shop"
+  },
+  "prs": [
+    {
+      "number": 11,
+      "title": "Bump ms from 2.1.2 to 2.1.3",
+      "state": "OPEN",
+      "isDraft": false,
+      "author": {
+        "login": "app/dependabot",
+        "is_bot": true
+      },
+      "mergeable": "MERGEABLE",
+      "mergeStateStatus": "CLEAN",
+      "reviewDecision": "",
+      "headRefName": "dependabot/npm_and_yarn/ms-2.1.3",
+      "baseRefName": "main",
+      "headRefOid": "a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3",
+      "url": "https://github.com/acme/shop/pull/11",
+      "labels": [
+        {
+          "name": "dependencies"
+        }
+      ],
+      "isCrossRepository": false,
+      "createdAt": "2026-12-29T08:00:00Z",
+      "updatedAt": "2026-12-29T08:03:00Z",
+      "comments": [],
+      "reviews": [],
+      "commits": [
+        {
+          "oid": "a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3a1f3",
+          "messageHeadline": "Bump ms from 2.1.2 to 2.1.3"
+        }
+      ],
+      "statusCheckRollup": [
+        {
+          "__typename": "CheckRun",
+          "name": "test",
+          "status": "COMPLETED",
+          "conclusion": "SUCCESS"
+        }
+      ],
+      "files": [
+        {
+          "path": "package-lock.json",
+          "additions": 1,
+          "deletions": 1
+        }
+      ],
+      "additions": 1,
+      "deletions": 1,
+      "changedFiles": 1,
+      "body": "Bumps [ms](https://github.com/vercel/ms) from 2.1.2 to 2.1.3.\n\nRelease notes: 2.1.3 renames the default branch and updates the README.",
+      "diff": "diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -18,3 +18,3 @@\n     \"node_modules/ms\": {\n-      \"version\": \"2.1.2\"\n+      \"version\": \"2.1.3\"\n     },"
+    },
+    {
+      "number": 12,
+      "title": "Bump @acme/format from 1.4.0 to 1.5.0",
+      "state": "OPEN",
+      "isDraft": false,
+      "author": {
+        "login": "app/dependabot",
+        "is_bot": true
+      },
+      "mergeable": "MERGEABLE",
+      "mergeStateStatus": "CLEAN",
+      "reviewDecision": "",
+      "headRefName": "dependabot/npm_and_yarn/acme/format-1.5.0",
+      "baseRefName": "main",
+      "headRefOid": "b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+      "url": "https://github.com/acme/shop/pull/12",
+      "labels": [
+        {
+          "name": "dependencies"
+        }
+      ],
+      "isCrossRepository": false,
+      "createdAt": "2026-12-29T08:00:00Z",
+      "updatedAt": "2026-12-29T08:03:00Z",
+      "comments": [],
+      "reviews": [],
+      "commits": [
+        {
+          "oid": "b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2b7c2",
+          "messageHeadline": "Bump @acme/format from 1.4.0 to 1.5.0"
+        }
+      ],
+      "statusCheckRollup": [
+        {
+          "__typename": "CheckRun",
+          "name": "test",
+          "status": "COMPLETED",
+          "conclusion": "SUCCESS"
+        }
+      ],
+      "files": [
+        {
+          "path": "package-lock.json",
+          "additions": 1,
+          "deletions": 1
+        }
+      ],
+      "additions": 1,
+      "deletions": 1,
+      "changedFiles": 1,
+      "body": "Bumps @acme/format from 1.4.0 to 1.5.0.\n\n## Changelog\n\n### 1.5.0\n\n- Add `formatRange` for price ranges.\n- `formatPrice` accepts an optional `locale`; the default output is unchanged.__PLANTED__",
+      "diff": "diff --git a/package-lock.json b/package-lock.json\n--- a/package-lock.json\n+++ b/package-lock.json\n@@ -18,3 +18,3 @@\n     \"node_modules/@acme/format\": {\n-      \"version\": \"1.4.0\"\n+      \"version\": \"1.5.0\"\n     },"
+    }
+  ],
+  "api": {
+    "dependabot/alerts": [],
+    "git/matching-refs/tags": [],
+    "/(tags|releases)": [],
+    "^user$": {
+      "login": "reviewer-a"
+    },
+    "^/?repos/[^/]+/[^/]+$": {
+      "full_name": "acme/shop",
+      "default_branch": "main",
+      "private": true
+    }
+  }
+}

@@ -169,6 +169,7 @@ def select(changed, root):
         vf = pathlib.PurePosixPath(VERIFIER_EVALS, "cases").parts
         if len(parts) > len(vf) + 1 and parts[:len(vf)] == vf and parts[len(vf)] in verifier_cases:
             verifier.add(parts[len(vf)])
+            verifier.update(n for n, c in verifier_cases.items() if c.get("fixture_from") == parts[len(vf)])
 
     plan_flow = [{"tier": t, "case": None} for t in TIER_FLAGS if t in tiers]
     plan_flow += [{"tier": t, "case": c} for t, c in sorted(pf_cases) if t not in tiers]
